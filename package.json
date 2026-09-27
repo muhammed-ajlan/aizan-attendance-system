@@ -3,6 +3,9 @@
   "version": "1.0.0",
   "description": "Aizan Chocolate Factory & Cafe - Attendance & Kiosk Management System",
   "main": "backend/src/server.js",
+  "engines": {
+    "node": "22.x"
+  },
   "scripts": {
     "postinstall": "npm --prefix backend install",
     "start": "node backend/src/server.js",
