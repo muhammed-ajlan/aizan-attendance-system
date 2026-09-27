@@ -1,0 +1,21 @@
+app = "aizan-attendance"
+primary_region = "bom" # Mumbai, India (or choose your preferred region)
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  PORT = "4000"
+  NODE_ENV = "production"
+  DB_PATH = "/data/attendance.db"
+
+[http_service]
+  internal_port = 4000
+  force_https = true
+  auto_stop_machines = 'stop'
+  auto_start_machines = true
+  min_machines_running = 1
+
+[mounts]
+  source = "attendance_data"
+  destination = "/data"

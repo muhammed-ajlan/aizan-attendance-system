@@ -1,0 +1,12 @@
+{
+  "name": "aizan-attendance-system",
+  "version": "1.0.0",
+  "description": "Aizan Chocolate Factory & Cafe - Attendance & Kiosk Management System",
+  "main": "backend/src/server.js",
+  "scripts": {
+    "postinstall": "npm --prefix backend install",
+    "start": "node backend/src/server.js",
+    "dev": "npm --prefix backend run dev",
+    "seed": "npm --prefix backend run seed"
+  }
+}

@@ -1,0 +1,33 @@
+services:
+  - type: web
+    name: aizan-attendance-system
+    env: node
+    plan: free
+    rootDir: .
+    buildCommand: npm install
+    startCommand: npm start
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 4000
+      - key: JWT_SECRET
+        generateValue: true
+      - key: JWT_EXPIRES_IN
+        value: 8h
+      - key: BOOTSTRAP_ADMIN_EMAIL
+        value: aju@gmail.com
+      - key: BOOTSTRAP_ADMIN_PASSWORD
+        value: aju123
+      - key: FACE_MATCH_THRESHOLD
+        value: "0.45"
+      - key: DUPLICATE_EVENT_COOLDOWN_MINUTES
+        value: "2"
+      - key: CORS_ORIGINS
+        value: "*"
+      - key: DB_PATH
+        value: ./data/attendance.db
+    disk:
+      name: attendance-data
+      mountPath: /opt/render/project/src/backend/data
+      sizeGB: 1

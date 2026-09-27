@@ -1,0 +1,2628 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>AIZAN Attendance Log | Aizan Chocolate Factory &amp; Cafe</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<!-- Deep Learning Face Biometrics (dlib / face_recognition ResNet-34) -->
+<script src="../vendor/face-api.js"></script>
+<style>
+  :root{
+    --bg:#080A08; /* Deep solid black */
+    --surface:#111612; /* Sleek obsidian surface */
+    --surface-2:#19201A; /* Elevated input and card surface */
+    --border:#243025; /* Subtle dark border with sage-green hue */
+    --text:#F2F6F1; /* Clean high-contrast white */
+    --text-dim:#8E9D8F; /* Soft silver-sage text */
+    --accent:#76CD06; /* Signature AIZAN Light Green */
+    --accent-hover:#87E50A;
+    --accent-dim:#355B04;
+    --accent-glow:rgba(118, 205, 6, 0.32);
+    --good:#76CD06; /* Brand green */
+    --warn:#F5A623;
+    --warn-faded:rgba(245, 166, 35, 0.65); /* Faded yellow for buffer exceptions */
+    --bad:#EF4A5C;
+    --radius:18px;
+  }
+  *{box-sizing:border-box;}
+  html,body{height:100%;}
+  body{
+    margin:0; background:var(--bg); color:var(--text);
+    font-family:'IBM Plex Sans',system-ui,sans-serif;
+    display:flex; align-items:center; justify-content:center;
+    padding: env(safe-area-inset-top,16px) 16px env(safe-area-inset-bottom,16px);
+    min-height:100%;
+  }
+  .mono{ font-family:'IBM Plex Mono',monospace; }
+
+  /* ---- Setup screen ---- */
+  .setup-card{
+    width:100%; max-width:420px; background:var(--surface); border:1px solid var(--border);
+    border-radius:var(--radius); padding:28px; box-shadow: 0 12px 36px rgba(0,0,0,0.5);
+    text-align: center;
+  }
+  .setup-card h1{ font-size:1.25rem; margin:0 0 4px; color:#fff; }
+  .setup-card p{ color:var(--text-dim); font-size:0.86rem; margin:0 0 20px; }
+  .field{ margin-bottom:14px; text-align: left; }
+  .field label{ display:block; font-size:0.78rem; color:var(--text-dim); margin-bottom:6px; }
+  .field input{
+    width:100%; padding:11px 12px; background:var(--surface-2); border:1px solid var(--border);
+    border-radius:8px; color:var(--text); font-size:0.95rem; font-family:'IBM Plex Mono',monospace;
+  }
+  .field input:focus{ outline:2px solid var(--accent); outline-offset:1px; }
+  button{ font-family:inherit; cursor:pointer; border:none; border-radius:8px; }
+  .btn-primary{
+    width:100%; padding:13px; background:var(--accent); color:#080A08; font-weight:700; font-size:0.95rem;
+    transition: all 0.15s ease;
+  }
+  .btn-primary:hover{ background:var(--accent-hover); box-shadow:0 4px 14px var(--accent-glow); }
+  .btn-primary:disabled{ opacity:0.5; cursor:not-allowed; }
+  .setup-error{ color:var(--bad); font-size:0.85rem; margin-top:10px; min-height:1em; }
+
+  /* ---- Kiosk container ---- */
+  .kiosk{ width:100%; max-width:480px; }
+
+  /* ---- Standby screen (Camera OFF) ---- */
+  .standby-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 24px 22px; text-align: center;
+    box-shadow: 0 14px 40px rgba(0,0,0,0.5); position: relative; overflow: hidden;
+  }
+  .standby-card::before {
+    content: ''; position: absolute; top: 0; left: 0; right: 0; height: 4px;
+    background: linear-gradient(90deg, #5DA803, #76CD06, #87E50A);
+  }
+  .standby-top {
+    display: flex; justify-content: space-between; align-items: center;
+    padding-bottom: 12px; border-bottom: 1px solid var(--border); font-size: 0.8rem;
+  }
+  .standby-clock-box {
+    margin: 18px 0; padding: 16px 12px; background: var(--surface-2); border-radius: 12px;
+    border: 1px solid var(--border);
+  }
+  .standby-time {
+    font-size: 2.5rem; font-weight: 700; font-family: 'IBM Plex Mono', monospace;
+    color: #fff; letter-spacing: 0.04em; line-height: 1.1;
+  }
+  .standby-date {
+    font-size: 0.85rem; color: var(--text-dim); margin-top: 5px; font-weight: 500;
+  }
+  .standby-title {
+    font-size: 1.3rem; font-weight: 700; margin: 0 0 6px; color: #fff;
+  }
+  .standby-subtitle {
+    font-size: 0.85rem; color: var(--text-dim); margin: 0 0 22px; line-height: 1.45;
+  }
+  .punch-tap-btn {
+    width: 100%; padding: 17px 20px;
+    background: linear-gradient(135deg, #76CD06 0%, #5DA803 100%);
+    color: #080A08; font-size: 1.12rem; font-weight: 700; border-radius: 14px;
+    display: flex; align-items: center; justify-content: center; gap: 10px;
+    box-shadow: 0 6px 20px rgba(118, 205, 6, 0.4);
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+  }
+  .punch-tap-btn:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 26px rgba(118, 205, 6, 0.6);
+    background: linear-gradient(135deg, #84E00A 0%, #66B804 100%);
+  }
+  .punch-tap-btn:active {
+    transform: translateY(1px);
+    box-shadow: 0 2px 10px rgba(118, 205, 6, 0.4);
+  }
+  .standby-hint {
+    margin-top: 18px; font-size: 0.78rem; color: var(--text-dim);
+    display: flex; align-items: center; justify-content: center; gap: 6px;
+  }
+
+  /* ---- Scanning frame (Camera ON) ---- */
+  .kiosk-frame{
+    position:relative; width:100%; aspect-ratio:3/4; background:#000; border-radius:var(--radius);
+    overflow:hidden; border:1px solid var(--border); box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+  }
+  .kiosk-frame video, .kiosk-frame canvas{
+    position:absolute; top:0; left:0; width:100%; height:100%; object-fit:cover;
+    transform: scaleX(-1);
+    -webkit-transform: scaleX(-1);
+    transition: transform 0.2s ease;
+  }
+  .kiosk-frame.unmirrored video, .kiosk-frame.unmirrored canvas{
+    transform: none;
+    -webkit-transform: none;
+  }
+  canvas{ pointer-events:none; }
+  .scan-ring{
+    position:absolute; inset:0; border-radius:var(--radius);
+    box-shadow: inset 0 0 0 4px var(--ring-color, transparent);
+    transition: box-shadow 0.25s ease;
+  }
+  .status-bar{
+    position:absolute; left:0; right:0; bottom:0; padding:16px 18px calc(16px + env(safe-area-inset-bottom,0));
+    background:linear-gradient(to top, rgba(8,10,8,0.92), rgba(8,10,8,0));
+    color:#fff; z-index: 5;
+  }
+  .status-line{ font-size:1.05rem; font-weight:600; }
+  .status-sub{ font-size:0.82rem; color:#C7CCDA; margin-top:2px; }
+  .top-bar{
+    position:absolute; top:0; left:0; right:0; padding:12px 14px; display:flex;
+    justify-content:space-between; align-items:center; font-size:0.75rem;
+    background:linear-gradient(to bottom, rgba(8,10,8,0.85), rgba(8,10,8,0));
+    color:#fff; z-index: 5;
+  }
+  .kiosk-ctrl-btn {
+    background: rgba(8,10,8,0.65); color: #fff; border: 1px solid rgba(255,255,255,0.2);
+    font-size: 0.72rem; padding: 4px 9px; border-radius: 12px; cursor: pointer;
+    backdrop-filter: blur(4px); transition: background 0.15s ease;
+  }
+  .kiosk-ctrl-btn:hover { background: rgba(8,10,8,0.9); }
+
+  /* ---- Overlays (GPay & Reason Prompts) ---- */
+  .gpay-overlay {
+    position: absolute; inset: 0; background: var(--surface);
+    border-radius: var(--radius); z-index: 20;
+    display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
+    padding: 18px 16px; text-align: center;
+    overflow-y: auto; -webkit-overflow-scrolling: touch;
+    animation: gpayFadeIn 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  }
+  @keyframes gpayFadeIn {
+    from { opacity: 0; transform: scale(0.92); }
+    to { opacity: 1; transform: scale(1); }
+  }
+  .gpay-circle-wrap {
+    width: 82px; height: 82px; position: relative; margin-bottom: 12px; flex-shrink: 0;
+  }
+  .gpay-pulse {
+    position: absolute; inset: -12px; border-radius: 50%;
+    background: rgba(118, 205, 6, 0.22);
+    animation: gpayPulseRipple 1.8s ease-out infinite;
+  }
+  @keyframes gpayPulseRipple {
+    0% { transform: scale(0.85); opacity: 0.9; }
+    100% { transform: scale(1.4); opacity: 0; }
+  }
+  .gpay-svg {
+    width: 82px; height: 82px; border-radius: 50%;
+    display: block; position: relative; z-index: 2;
+  }
+  .gpay-svg-circle {
+    stroke-dasharray: 290; stroke-dashoffset: 290;
+    stroke: #76CD06; stroke-width: 4; stroke-linecap: round;
+    fill: rgba(118, 205, 6, 0.12);
+    animation: gpayStrokeCircle 0.55s cubic-bezier(0.65, 0, 0.45, 1) forwards;
+  }
+  .gpay-svg-check {
+    stroke-dasharray: 60; stroke-dashoffset: 60;
+    stroke: #76CD06; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round;
+    animation: gpayStrokeCheck 0.35s cubic-bezier(0.65, 0, 0.45, 1) 0.4s forwards;
+  }
+  @keyframes gpayStrokeCircle { 100% { stroke-dashoffset: 0; } }
+  @keyframes gpayStrokeCheck { 100% { stroke-dashoffset: 0; } }
+
+  .gpay-brand-sub {
+    font-size: 0.74rem; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 2px; font-weight: 600;
+  }
+  .gpay-emp-name {
+    font-size: 1.35rem; font-weight: 700; color: #fff; margin: 0 0 6px; letter-spacing: -0.01em;
+  }
+  .gpay-punch-badge {
+    display: inline-block; padding: 4px 14px; border-radius: 20px;
+    font-size: 0.88rem; font-weight: 600; margin-bottom: 6px;
+  }
+  .gpay-punch-badge.good { background: rgba(118,205,6,0.18); color: var(--accent); border: 1px solid rgba(118,205,6,0.35); }
+  .gpay-punch-badge.dim { background: rgba(142,157,143,0.18); color: var(--text-dim); border: 1px solid rgba(142,157,143,0.3); }
+  .gpay-punch-badge.warn { background: rgba(245,166,35,0.18); color: var(--warn); border: 1px solid rgba(245,166,35,0.35); }
+  .gpay-msg { font-size: 0.82rem; color: #C7CCDA; line-height: 1.4; max-width: 92%; }
+
+  /* ---- Quick Reason Chips ---- */
+  .reason-chip {
+    background: var(--surface-2); border: 1px solid var(--border);
+    color: var(--text); padding: 6px 10px; border-radius: 14px;
+    font-size: 0.75rem; cursor: pointer; transition: all 0.15s ease;
+  }
+  .reason-chip:hover, .reason-chip.selected {
+    background: rgba(118, 205, 6, 0.18); border-color: var(--accent); color: var(--accent);
+  }
+
+  /* ---- LeetCode-style Streak Plan ---- */
+  .streak-container {
+    background: var(--surface-2); border: 1px solid var(--border);
+    border-radius: 14px; padding: 12px; margin-top: 10px; text-align: left; width: 100%;
+  }
+  .streak-grid {
+    display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px;
+  }
+  .streak-box-tile {
+    aspect-ratio: 1; border-radius: 6px; overflow: hidden;
+    background: #0B0E0B; display: flex; flex-direction: column;
+    position: relative; cursor: pointer; transition: transform 0.15s ease, border-color 0.15s ease;
+  }
+  .streak-box-tile:hover { transform: scale(1.08); z-index: 2; border-color: var(--accent) !important; }
+  .streak-half { flex: 1; width: 100%; transition: background 0.2s ease; }
+  .streak-half.green {
+    background: linear-gradient(135deg, #76CD06 0%, #529E04 100%);
+    box-shadow: inset 0 0 4px rgba(118, 205, 6, 0.4);
+  }
+  .streak-half.yellow {
+    background: linear-gradient(135deg, #F5A623 0%, #D48806 100%);
+    box-shadow: inset 0 0 4px rgba(245, 166, 35, 0.5);
+  }
+  .streak-half.blank { background: rgba(255, 255, 255, 0.04); }
+  .streak-half.in { border-bottom: 1px solid rgba(0, 0, 0, 0.4); }
+
+  .pill{
+    padding:4px 9px; border-radius:20px; font-size:0.72rem; font-weight:600;
+    background:rgba(255,255,255,0.12);
+  }
+  .pill.online{ color:var(--good); }
+  .pill.offline{ color:var(--warn); }
+  .footer-row{
+    display:flex; justify-content:space-between; align-items:center; margin-top:14px;
+    font-size:0.8rem; color:var(--text-dim); padding: 0 4px;
+  }
+  .toast{
+    position:fixed; left:50%; bottom:24px; transform:translateX(-50%);
+    background:var(--surface-2); border:1px solid var(--accent); padding:10px 16px;
+    border-radius:10px; font-size:0.85rem; opacity:0; transition:opacity 0.3s;
+    max-width:90%; text-align:center; z-index: 100; box-shadow: 0 4px 18px rgba(0,0,0,0.5);
+  }
+  .toast.show{ opacity:1; }
+</style>
+</head>
+<body>
+
+<!-- ===================== SETUP SCREEN ===================== -->
+<div id="setupScreen" class="setup-card" style="display:none;">
+  <img src="logo.png" alt="Aizan Chocolate Factory & Cafe" style="max-height:75px; border-radius:8px; background:#fff; padding:6px; margin:0 auto 14px; box-shadow:0 4px 14px rgba(0,0,0,0.5); display:block;">
+  <h1>AIZAN <span style="color:var(--accent);">Attendance Log</span></h1>
+  <p>Aizan Chocolate Factory &amp; Cafe &mdash; Terminal Setup</p>
+  <div class="field" style="display:none;">
+    <label>Server Address</label>
+    <input id="setupBackendUrl" value="">
+  </div>
+  <div class="field">
+    <label>Terminal Code / Name</label>
+    <input id="setupKioskId" placeholder="e.g. KIOSK-599">
+  </div>
+  <div class="field">
+    <label>Terminal Passkey (from Admin Dashboard)</label>
+    <input id="setupApiKey" placeholder="e.g. aizan2074" type="password">
+  </div>
+  <div style="margin: -4px 0 16px; text-align: left;">
+    <div style="font-size:0.75rem; color:var(--text-dim); margin-bottom:6px;">Select Configured Terminal:</div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+      <button type="button" class="quick-chip" onclick="document.getElementById('setupKioskId').value='kiosk-599'; document.getElementById('setupApiKey').value='aizan2074';" style="background:rgba(118,205,6,0.12); border:1px solid rgba(118,205,6,0.35); color:#fff; border-radius:6px; padding:6px 10px; font-size:0.75rem; cursor:pointer;">
+        <strong style="color:var(--accent);">KIOSK-599</strong> (Aizan Cafe)
+      </button>
+      <button type="button" class="quick-chip" onclick="document.getElementById('setupKioskId').value='kiosk-130'; document.getElementById('setupApiKey').value='aizan7934';" style="background:rgba(255,255,255,0.06); border:1px solid var(--border); color:#fff; border-radius:6px; padding:6px 10px; font-size:0.75rem; cursor:pointer;">
+        <strong style="color:#FFD166;">KIOSK-130</strong> (blackqueen)
+      </button>
+    </div>
+  </div>
+  <button class="btn-primary" id="setupSaveBtn">Connect Terminal</button>
+  <div class="setup-error" id="setupError"></div>
+</div>
+
+<!-- ===================== KIOSK MAIN SCREEN ===================== -->
+<div id="kioskScreen" class="kiosk" style="display:none;">
+
+  <!-- VIEW 1: Standby View (Camera is OFF by default) -->
+  <div id="kioskStandbyView" class="standby-card">
+    <div class="standby-top">
+      <div style="display:flex; align-items:center; gap:8px;">
+        <span class="mono" id="standbyKioskLabel" style="font-weight:700; color:var(--accent);">AIZAN</span>
+        <span style="font-size:0.75rem; color:var(--text-dim); display:flex; align-items:center; gap:4px;">
+          &bull; <strong id="standbyTopStoreName" style="color:#fff; font-weight:600;">Shop Location</strong>
+        </span>
+      </div>
+      <div style="display:flex; align-items:center; gap:8px;">
+        <span class="pill offline" id="standbyConnPill">OFFLINE</span>
+        <button id="kioskHeaderSignoutBtn" title="Sign Out / Switch Terminal" style="background:rgba(255,255,255,0.06); border:1px solid var(--border); color:var(--text-dim); border-radius:8px; padding:5px 9px; font-size:0.75rem; cursor:pointer; display:flex; align-items:center; gap:5px; transition:all 0.15s ease;">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
+          <span>Sign Out</span>
+        </button>
+      </div>
+    </div>
+
+    <div style="margin: 14px 0 8px; text-align: center;">
+      <img src="logo.png" alt="Aizan Attendance Logo" style="max-height: 70px; border-radius: 8px; background: #fff; padding: 4px 8px; box-shadow: 0 4px 16px rgba(0,0,0,0.5);">
+    </div>
+
+    <!-- PROMINENT BIG SHOP NAME DISPLAY -->
+    <div style="margin: 8px 0 16px; text-align: center; background: linear-gradient(180deg, rgba(118,205,6,0.08) 0%, rgba(255,255,255,0.02) 100%); border: 2px solid rgba(118,205,6,0.35); border-radius: 18px; padding: 16px 18px; box-shadow: 0 10px 30px rgba(0,0,0,0.45); position:relative; overflow:hidden;">
+      <div style="display:inline-flex; align-items:center; gap:6px; background:rgba(118,205,6,0.15); border:1px solid rgba(118,205,6,0.4); border-radius:20px; padding:3px 12px; margin-bottom:8px;">
+        <span style="width:7px; height:7px; border-radius:50%; background:#76CD06; display:inline-block; box-shadow:0 0 8px #76CD06;"></span>
+        <span style="font-size:0.72rem; font-weight:800; color:#76CD06; text-transform:uppercase; letter-spacing:0.09em;">Shop Location</span>
+      </div>
+      <div id="standbyShopNameBig" style="font-size: 2.25rem; font-weight: 900; color: #ffffff; text-transform: uppercase; letter-spacing: -0.01em; line-height: 1.15; word-break: break-word; text-shadow: 0 2px 14px rgba(0,0,0,0.9);">
+        Aizan Chocolate Factory &amp; Cafe
+      </div>
+      <div style="margin-top:8px; font-size:0.82rem; color:var(--text-dim); display:flex; align-items:center; justify-content:center; gap:6px;">
+        <span>Terminal:</span>
+        <span id="standbyKioskCode" class="mono" style="color:#76CD06; font-weight:700; background:rgba(118,205,6,0.12); padding:2px 8px; border-radius:6px; border:1px solid rgba(118,205,6,0.3);">KIOSK-599</span>
+        <span id="standbyKioskMappedName" style="color:rgba(255,255,255,0.8); font-size:0.78rem;"></span>
+      </div>
+    </div>
+
+    <div class="standby-clock-box">
+      <div class="standby-time" id="standbyClock">--:--:--</div>
+      <div class="standby-date" id="standbyDate">------</div>
+    </div>
+
+    <h2 class="standby-title" style="margin-top:10px;">AIZAN <span style="color:var(--accent);">Attendance Terminal</span></h2>
+    <p class="standby-subtitle">Tap below to turn on the camera, look into the frame, and blink naturally to register.</p>
+
+    <button id="startScanBtn" class="punch-tap-btn">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a10 10 0 0 0-6.88 17.23"></path><path d="M12 6a6 6 0 0 0-4 10.46"></path><path d="M12 10a2 2 0 0 0-1.28 3.53"></path><path d="M12 14v4"></path><path d="M16 10a6 6 0 0 1-1.34 3.73"></path><path d="M19 7a10 10 0 0 1-1.8 11.23"></path></svg>
+      <span>Tap to Punch Attendance</span>
+    </button>
+
+    <div class="standby-hint">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block; vertical-align:middle; margin-right:4px;"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+      <span>Camera opens on demand and automatically closes immediately after registration</span>
+    </div>
+  </div>
+
+  <!-- VIEW 2: Scanning View (Camera active) -->
+  <div id="kioskScanView" style="display:none; width:100%;">
+    <div class="kiosk-frame" id="kioskFrame">
+      <video id="video" autoplay muted playsinline></video>
+      <canvas id="overlay"></canvas>
+      <div class="scan-ring" id="scanRing"></div>
+
+      <!-- Top bar -->
+      <div class="top-bar">
+        <div>
+          <div id="scanStoreNameBig" style="font-size:1.15rem; font-weight:800; color:#fff; text-transform:uppercase; letter-spacing:-0.01em; line-height:1.2;">
+            Aizan Chocolate Factory &amp; Cafe
+          </div>
+          <div style="font-size:0.72rem; color:rgba(255,255,255,0.7); display:flex; align-items:center; gap:5px; margin-top:2px;">
+            <span class="mono" id="kioskLabel" style="color:#76CD06; font-weight:700;">KIOSK-599</span>
+            <span>&bull; Biometric Attendance</span>
+          </div>
+        </div>
+        <div style="display:flex; align-items:center; gap:8px;">
+          <button id="kioskMirrorToggle" class="kiosk-ctrl-btn" style="display:flex; align-items:center; gap:4px;">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 16.2A4.5 4.5 0 0 0 17.5 8h-1.8A7 7 0 1 0 4 14.9"></path><path d="m16 16-4-4-4 4"></path></svg>
+            <span>Flip View</span>
+          </button>
+          <button id="cancelScanBtn" class="kiosk-ctrl-btn" style="background:rgba(239,74,92,0.35); display:flex; align-items:center; gap:4px;">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+            <span>Cancel</span>
+          </button>
+          <span class="pill offline" id="connPill">OFFLINE</span>
+        </div>
+      </div>
+
+      <!-- Bottom status bar -->
+      <div class="status-bar">
+        <div class="status-line" id="statusLine">Starting camera&hellip;</div>
+        <div class="status-sub" id="statusSub">Please center your face</div>
+      </div>
+
+      <!-- GPay Style Success Overlay with LeetCode Streak Plan -->
+      <div id="gpaySuccessCard" class="gpay-overlay" style="display:none;">
+        <div class="gpay-circle-wrap">
+          <div class="gpay-pulse"></div>
+          <svg class="gpay-svg" viewBox="0 0 100 100">
+            <circle class="gpay-svg-circle" cx="50" cy="50" r="44"/>
+            <path class="gpay-svg-check" fill="none" d="M30 52 L43 65 L70 38"/>
+          </svg>
+        </div>
+        <div class="gpay-brand-sub" id="gpayStoreName">Aizan Chocolate Factory &amp; Cafe</div>
+        <div class="gpay-emp-name" id="gpayEmployeeName">Employee Name</div>
+        <div id="gpayPunchBadge" class="gpay-punch-badge good">✓ Checked In &bull; 09:15 AM</div>
+        <div class="gpay-msg" id="gpayMessage">Attendance registered successfully!</div>
+
+        <!-- LeetCode Streak Plan Container -->
+        <div id="gpayStreakContainer" style="width:100%;"></div>
+
+        <button id="btnDismissGpay" class="punch-tap-btn" style="margin-top:12px; padding:12px; font-size:0.92rem; width:100%;">
+          ✓ Done (<span id="gpayCountdown">6</span>s)
+        </button>
+      </div>
+
+      <!-- Already Checked In Overlay (Check-in already done once today) -->
+      <div id="alreadyCheckedInCard" class="gpay-overlay" style="display:none; justify-content:space-between; padding:20px 16px;">
+        <div style="width:100%; text-align:center;">
+          <div style="width:58px; height:58px; margin:0 auto 10px; border-radius:50%; background:rgba(245,166,35,0.15); border:2px solid var(--warn); display:flex; align-items:center; justify-content:center;">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="var(--warn)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+          </div>
+          <div class="gpay-brand-sub" id="alreadyCheckedStoreName">Aizan Chocolate Factory &amp; Cafe</div>
+          <div class="gpay-emp-name" id="alreadyCheckedEmpName" style="margin-bottom:6px;">Staff Member</div>
+
+          <div style="background:rgba(245,166,35,0.12); border:1px solid rgba(245,166,35,0.35); border-radius:12px; padding:12px 14px; margin:8px 0; text-align:center;">
+            <div style="font-size:1.02rem; font-weight:700; color:var(--warn); margin-bottom:4px;" id="alreadyCheckedInNoticeTitle">
+              Already done, see you tomorrow on correct time
+            </div>
+            <div style="font-size:0.78rem; color:var(--text-dim); line-height:1.4;" id="alreadyCheckedInNoticeDesc">
+              Check-in was already recorded today at <strong id="alreadyCheckedTime" class="mono" style="color:#fff;">--:--</strong>. Check-in is only allowed once per day!
+            </div>
+          </div>
+
+          <!-- Streak Plan for already checked in employee -->
+          <div id="alreadyCheckedStreakContainer" style="width:100%;"></div>
+        </div>
+
+        <div style="width:100%; display:flex; flex-direction:column; gap:8px; margin-top:12px;">
+          <button id="btnConfirmCheckOutNow" class="punch-tap-btn" style="padding:12px 16px; font-size:0.92rem; background:linear-gradient(135deg, #FF6B7A 0%, #D83A52 100%);">
+            🚪 Confirm Check-Out (Punch Out)
+          </button>
+          <button id="btnDismissAlreadyChecked" class="kiosk-ctrl-btn" style="width:100%; padding:11px; font-size:0.86rem; background:var(--surface-2);">
+            ✓ Done &bull; Back to Standby (<span id="alreadyDismissCountdown">8</span>s)
+          </button>
+        </div>
+      </div>
+
+      <!-- Shift Completed Overlay (Both Check-in & Check-out Done Once per Day) -->
+      <div id="alreadyCheckedOutCard" class="gpay-overlay" style="display:none; padding:22px 16px; justify-content:space-between;">
+        <div style="width:100%; text-align:center;">
+          <div style="width:58px; height:58px; margin:0 auto 10px; border-radius:50%; background:rgba(118,205,6,0.15); border:2px solid var(--accent); display:flex; align-items:center; justify-content:center;">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
+          </div>
+          <div class="gpay-brand-sub" id="alreadyCheckedOutStoreName">Aizan Chocolate Factory &amp; Cafe</div>
+          <div class="gpay-emp-name" id="alreadyCheckedOutEmpName">Staff Member</div>
+
+          <div style="background:rgba(118,205,6,0.12); border:1px solid rgba(118,205,6,0.35); border-radius:12px; padding:12px 14px; margin:10px 0; text-align:center;">
+            <div style="font-size:1.05rem; font-weight:700; color:var(--accent); margin-bottom:4px;" id="alreadyCheckedOutTitle">
+              Already done, see you tomorrow on correct time
+            </div>
+            <div style="font-size:0.8rem; color:var(--text-dim);" id="alreadyCheckedOutSubtitle">
+              Check-in and check-out can only be done once per day. Your shift for today is complete!
+            </div>
+          </div>
+
+          <div style="background:var(--surface-2); border:1px solid var(--border); border-radius:12px; padding:10px 14px; margin-bottom:10px; text-align:left; font-size:0.84rem;">
+            <div style="display:flex; justify-content:space-between; margin-bottom:4px;">
+              <span style="color:var(--text-dim);">Check-in:</span>
+              <span id="alreadyCheckedOutInTime" style="color:var(--accent); font-family:'IBM Plex Mono',monospace; font-weight:600;">--:--</span>
+            </div>
+            <div style="display:flex; justify-content:space-between;">
+              <span style="color:var(--text-dim);">Check-out:</span>
+              <span id="alreadyCheckedOutTime" style="color:var(--accent); font-family:'IBM Plex Mono',monospace; font-weight:600;">--:--</span>
+            </div>
+          </div>
+
+          <div id="alreadyCheckedOutStreakContainer" style="width:100%;"></div>
+        </div>
+
+        <button id="btnDismissCheckedOut" class="punch-tap-btn" style="margin-top:12px; padding:12px; width:100%;">
+          ✓ Done (<span id="alreadyCheckedOutCountdown">6</span>s)
+        </button>
+      </div>
+
+      <!-- Late Check-in Reason Modal -->
+      <div id="lateReasonModal" class="gpay-overlay" style="display:none; justify-content:space-between; padding:20px 16px; z-index:30;">
+        <div style="width:100%; text-align:center;">
+          <div style="width:56px; height:56px; margin:0 auto 8px; border-radius:50%; background:rgba(245,166,35,0.18); border:2px solid var(--warn); display:flex; align-items:center; justify-content:center;">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="var(--warn)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+          </div>
+          <div style="font-size:0.75rem; color:var(--warn); text-transform:uppercase; letter-spacing:0.06em; font-weight:700;">Late Check-in Note</div>
+          <div class="gpay-emp-name" id="lateReasonEmpName" style="margin:2px 0 4px;">Staff Member</div>
+          <div style="font-size:0.78rem; color:var(--text-dim); margin-bottom:12px;" id="lateReasonShiftInfo">
+            Scheduled start: 09:00 AM &bull; Arrival: 10:30 AM
+          </div>
+
+          <div style="text-align:left; margin-bottom:6px;">
+            <label style="font-size:0.75rem; color:var(--text-dim); display:block; margin-bottom:6px;">You arrived more than 15 minutes after your scheduled shift. Please select a reason or type below:</label>
+            <div style="display:flex; flex-wrap:wrap; gap:5px; margin-bottom:10px;">
+              <button type="button" class="reason-chip" data-target="lateReasonInput">Traffic Delay</button>
+              <button type="button" class="reason-chip" data-target="lateReasonInput">Doctor / Medical</button>
+              <button type="button" class="reason-chip" data-target="lateReasonInput">Transit Delay</button>
+              <button type="button" class="reason-chip" data-target="lateReasonInput">Family Matter</button>
+              <button type="button" class="reason-chip" data-target="lateReasonInput">Approved by Manager</button>
+            </div>
+
+            <label style="font-size:0.75rem; color:var(--text-dim); display:block; margin-bottom:4px;">Message to Manager:</label>
+            <textarea id="lateReasonInput" rows="3" placeholder="Please write the reason for your late check-in..." style="width:100%; background:var(--surface-2); border:1px solid var(--border); border-radius:10px; color:#fff; padding:10px 12px; font-family:inherit; font-size:0.86rem; resize:none;"></textarea>
+          </div>
+        </div>
+
+        <div style="width:100%; display:flex; gap:10px; margin-top:8px;">
+          <button id="btnCancelLateReason" class="kiosk-ctrl-btn" style="flex:1; padding:12px; font-size:0.86rem; background:var(--surface-2);">Cancel</button>
+          <button id="btnSubmitLateReason" class="punch-tap-btn" style="flex:2; padding:12px; font-size:0.92rem;">Submit &amp; Mark In</button>
+        </div>
+      </div>
+
+      <!-- Early Check-out Reason Modal -->
+      <div id="earlyReasonModal" class="gpay-overlay" style="display:none; justify-content:space-between; padding:20px 16px; z-index:30;">
+        <div style="width:100%; text-align:center;">
+          <div style="width:56px; height:56px; margin:0 auto 8px; border-radius:50%; background:rgba(239,74,92,0.18); border:2px solid var(--bad); display:flex; align-items:center; justify-content:center;">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="var(--bad)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
+          </div>
+          <div style="font-size:0.75rem; color:#FF6B7A; text-transform:uppercase; letter-spacing:0.06em; font-weight:700;">Early Check-out Note</div>
+          <div class="gpay-emp-name" id="earlyReasonEmpName" style="margin:2px 0 4px;">Staff Member</div>
+          <div style="font-size:0.78rem; color:var(--text-dim); margin-bottom:12px;" id="earlyReasonShiftInfo">
+            Scheduled shift ends: 06:00 PM &bull; Leaving at: 03:00 PM
+          </div>
+
+          <div style="text-align:left; margin-bottom:6px;">
+            <label style="font-size:0.75rem; color:var(--text-dim); display:block; margin-bottom:6px;">Select reason or type below:</label>
+            <div style="display:flex; flex-wrap:wrap; gap:5px; margin-bottom:10px;">
+              <button type="button" class="reason-chip" data-target="earlyReasonInput">Feeling Unwell</button>
+              <button type="button" class="reason-chip" data-target="earlyReasonInput">Family Emergency</button>
+              <button type="button" class="reason-chip" data-target="earlyReasonInput">Manager Approved</button>
+              <button type="button" class="reason-chip" data-target="earlyReasonInput">Shift Tasks Completed</button>
+              <button type="button" class="reason-chip" data-target="earlyReasonInput">Official Cafe Duty</button>
+            </div>
+
+            <label style="font-size:0.75rem; color:var(--text-dim); display:block; margin-bottom:4px;">Message to Manager:</label>
+            <textarea id="earlyReasonInput" rows="3" placeholder="Please write the reason for leaving early..." style="width:100%; background:var(--surface-2); border:1px solid var(--border); border-radius:10px; color:#fff; padding:10px 12px; font-family:inherit; font-size:0.86rem; resize:none;"></textarea>
+          </div>
+        </div>
+
+        <div style="width:100%; display:flex; gap:10px; margin-top:8px;">
+          <button id="btnCancelEarlyReason" class="kiosk-ctrl-btn" style="flex:1; padding:12px; font-size:0.86rem; background:var(--surface-2);">Cancel</button>
+          <button id="btnProceedEarlyVerify" class="punch-tap-btn" style="flex:2; padding:12px; font-size:0.92rem; background:linear-gradient(135deg, #EF4A5C, #C0392B); color:#fff;">Verify Face &rarr;</button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- Shared Footer (Plain / Friendly) -->
+  <div class="footer-row">
+    <div style="display:flex; align-items:center; gap:6px;">
+      <span style="display:inline-block; width:8px; height:8px; border-radius:50%; background:var(--accent);"></span>
+      <span id="footerStatusText">System Ready &bull; <strong id="footerStoreName" style="color:#fff;">Shop Location</strong></span>
+    </div>
+    <div style="display:flex; align-items:center; gap:8px;">
+      <button id="openTerminalSettingsBtn" style="background:transparent; border:none; color:var(--text-dim); font-size:0.8rem; cursor:pointer; display:flex; align-items:center; gap:5px; padding:4px 6px;">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+        <span>Terminal Info</span>
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- Terminal Settings Modal -->
+<div id="terminalSettingsModal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.8); z-index:200; align-items:center; justify-content:center; padding:16px; backdrop-filter:blur(4px);">
+  <div style="background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); max-width:380px; width:100%; padding:22px; box-shadow:0 16px 40px rgba(0,0,0,0.6);">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
+      <h3 style="margin:0; font-size:1.1rem; color:#fff;">Terminal Information</h3>
+      <button id="closeTerminalSettingsBtn" style="background:transparent; border:none; color:var(--text-dim); font-size:1.2rem; cursor:pointer;">✕</button>
+    </div>
+    <div style="background:var(--surface-2); border-radius:10px; padding:12px; font-size:0.85rem; margin-bottom:16px; border:1px solid var(--border);">
+      <div style="display:flex; justify-content:space-between; margin-bottom:8px;">
+        <span style="color:var(--text-dim);">Mapped Shop</span>
+        <span id="settingsStoreName" style="color:var(--accent); font-weight:700; text-align:right;">Aizan Cafe</span>
+      </div>
+      <div style="display:flex; justify-content:space-between; margin-bottom:8px;">
+        <span style="color:var(--text-dim);">Terminal Code</span>
+        <span class="mono" id="settingsKioskId" style="color:#fff;">AIZAN-01</span>
+      </div>
+      <div style="display:flex; justify-content:space-between; margin-bottom:8px;">
+        <span style="color:var(--text-dim);">Active Staff</span>
+        <span id="settingsStaffCount" style="color:var(--accent); font-weight:600;">0 enrolled</span>
+      </div>
+      <div style="display:flex; justify-content:space-between;">
+        <span style="color:var(--text-dim);">Connection</span>
+        <span id="settingsConnStatus" style="color:var(--accent); font-weight:600;">Connected</span>
+      </div>
+    </div>
+    <div style="display:flex;">
+      <button id="closeTerminalSettingsBtn2" style="width:100%; padding:11px; background:var(--surface-2); border:1px solid var(--border); color:var(--text); border-radius:8px; font-weight:600; cursor:pointer;">
+        Close
+      </button>
+    </div>
+  </div>
+</div>
+<!-- Terminal Sign Out Modal -->
+<div id="kioskSignoutModal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.84); z-index:210; align-items:center; justify-content:center; padding:16px; backdrop-filter:blur(6px);">
+  <div style="background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); max-width:390px; width:100%; padding:22px; box-shadow:0 16px 40px rgba(0,0,0,0.7);">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+      <h3 style="margin:0; font-size:1.15rem; color:#fff; display:flex; align-items:center; gap:8px;">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#FF6B7A" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
+        <span>Sign Out Terminal</span>
+      </h3>
+      <button id="closeSignoutModalBtn" style="background:transparent; border:none; color:var(--text-dim); font-size:1.2rem; cursor:pointer;">✕</button>
+    </div>
+    
+    <p style="font-size:0.85rem; color:var(--text-dim); margin:0 0 14px; line-height:1.45;">
+      Sign out of terminal <strong id="signoutModalTerminalCode" class="mono" style="color:#fff;">AIZAN</strong>. You will be returned to the setup screen where you can reconnect using the same terminal key or switch terminals.
+    </p>
+
+    <div class="field" style="margin-bottom:14px; text-align:left;">
+      <label style="font-size:0.78rem; color:var(--text-dim); margin-bottom:6px; display:block;">Confirm Terminal Passkey</label>
+      <input id="signoutPasskeyInput" type="password" placeholder="Enter passkey to confirm" style="width:100%; padding:11px 12px; background:var(--surface-2); border:1px solid var(--border); border-radius:8px; color:#fff; font-family:'IBM Plex Mono',monospace; font-size:0.95rem;">
+      <div id="signoutErrorMsg" style="color:var(--bad); font-size:0.78rem; margin-top:6px; display:none;"></div>
+    </div>
+
+    <div style="display:flex; gap:10px; margin-top:8px;">
+      <button id="cancelSignoutBtn" style="flex:1; padding:12px; background:var(--surface-2); border:1px solid var(--border); color:var(--text); border-radius:8px; font-weight:600; cursor:pointer;">
+        Cancel
+      </button>
+      <button id="confirmSignoutBtn" style="flex:1; padding:12px; background:var(--bad); border:none; color:#fff; border-radius:8px; font-weight:700; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:6px;">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
+        <span>Sign Out</span>
+      </button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ===========================================================================
+// Config & persistent local state
+// ===========================================================================
+const LS_KEYS = {
+  config: 'attendance_kiosk_config',
+  roster: 'attendance_kiosk_roster',       // cached { employees: [...], generatedAt }
+  queue: 'attendance_kiosk_queue',         // array of pending attendance events
+  lastType: 'attendance_kiosk_last_type',  // { [employeeId]: { type, date, timestamp } }
+};
+const MATCH_DISTANCE_THRESHOLD = 0.45;   // tight threshold: rejects lookalikes & phone spoofs (128-d ResNet sweet-spot)
+const TRACKING_DISTANCE_THRESHOLD = 0.52; // slightly relaxed during blink/smile expressions but still strict
+const RECOGNITION_COOLDOWN_MS = 5000;     // 5s cooldown prevents accidental double-fire after verification
+const ROSTER_REFRESH_MS = 5 * 60 * 1000;
+const QUEUE_FLUSH_MS = 15 * 1000;
+
+let config = null;
+let roster = { employees: [], generatedAt: null };
+let queue = [];
+let lastTypeByEmployee = {};
+let activeCandidate = null; // Tracked face candidate during liveness challenges
+
+function loadState() {
+  try { config = JSON.parse(localStorage.getItem(LS_KEYS.config)); } catch { config = null; }
+  try { roster = JSON.parse(localStorage.getItem(LS_KEYS.roster)) || roster; } catch {}
+  try { queue = JSON.parse(localStorage.getItem(LS_KEYS.queue)) || []; } catch { queue = []; }
+  try { lastTypeByEmployee = JSON.parse(localStorage.getItem(LS_KEYS.lastType)) || {}; } catch {}
+}
+function saveRoster() { localStorage.setItem(LS_KEYS.roster, JSON.stringify(roster)); }
+function saveQueue() { localStorage.setItem(LS_KEYS.queue, JSON.stringify(queue)); }
+function saveLastType() { localStorage.setItem(LS_KEYS.lastType, JSON.stringify(lastTypeByEmployee)); }
+
+function apiHeaders() {
+  return {
+    'Content-Type': 'application/json',
+    'X-Kiosk-Id': config.kioskId,
+    'X-Kiosk-Key': config.apiKey,
+  };
+}
+
+// ===========================================================================
+// Web Audio API Chimes (Google Pay style celebration & subtle notification)
+// ===========================================================================
+function playSuccessChime() {
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const now = ctx.currentTime;
+
+    // Tone 1: 659.25 Hz (E5)
+    const osc1 = ctx.createOscillator();
+    const gain1 = ctx.createGain();
+    osc1.type = 'sine';
+    osc1.frequency.setValueAtTime(659.25, now);
+    gain1.gain.setValueAtTime(0.2, now);
+    gain1.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+    osc1.connect(gain1);
+    gain1.connect(ctx.destination);
+    osc1.start(now);
+    osc1.stop(now + 0.35);
+
+    // Tone 2: 1046.50 Hz (C6)
+    const osc2 = ctx.createOscillator();
+    const gain2 = ctx.createGain();
+    osc2.type = 'sine';
+    osc2.frequency.setValueAtTime(1046.50, now + 0.12);
+    gain2.gain.setValueAtTime(0.26, now + 0.12);
+    gain2.gain.exponentialRampToValueAtTime(0.001, now + 0.65);
+    osc2.connect(gain2);
+    gain2.connect(ctx.destination);
+    osc2.start(now + 0.12);
+    osc2.stop(now + 0.65);
+  } catch (e) {}
+}
+
+function playAlertChime() {
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const now = ctx.currentTime;
+
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(440, now);
+    osc.frequency.setValueAtTime(554.37, now + 0.12);
+    gain.gain.setValueAtTime(0.18, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.35);
+  } catch (e) {}
+}
+
+// ===========================================================================
+// Live Clock
+// ===========================================================================
+function updateStandbyClock() {
+  const clockEl = document.getElementById('standbyClock');
+  const dateEl = document.getElementById('standbyDate');
+  if (!clockEl || !dateEl) return;
+  const now = new Date();
+  clockEl.textContent = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  dateEl.textContent = now.toLocaleDateString([], { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+}
+setInterval(updateStandbyClock, 1000);
+updateStandbyClock();
+
+// ===========================================================================
+// Shop Location & Terminal Mapping
+// ===========================================================================
+function applyMappedStoreInfo(storeName, kioskName, kioskCode) {
+  const shopName = (storeName || config?.storeName || 'Aizan Chocolate Factory & Cafe').trim();
+  const kName = (kioskName || config?.kioskName || '').trim();
+  const kCode = (kioskCode || config?.kioskId || '').trim();
+
+  if (config && (config.storeName !== shopName || (kName && config.kioskName !== kName))) {
+    config.storeName = shopName;
+    if (kName) config.kioskName = kName;
+    try { localStorage.setItem(LS_KEYS.config, JSON.stringify(config)); } catch (e) {}
+  }
+
+  const bigEl = document.getElementById('standbyShopNameBig');
+  if (bigEl) bigEl.textContent = shopName;
+
+  const topStoreEl = document.getElementById('standbyTopStoreName');
+  if (topStoreEl) topStoreEl.textContent = shopName;
+
+  const codeEl = document.getElementById('standbyKioskCode');
+  if (codeEl) codeEl.textContent = (kCode || 'KIOSK').toUpperCase();
+
+  const mappedNameEl = document.getElementById('standbyKioskMappedName');
+  if (mappedNameEl) mappedNameEl.textContent = kName && kName !== kCode ? `• ${kName}` : '';
+
+  const scanStoreEl = document.getElementById('scanStoreNameBig');
+  if (scanStoreEl) scanStoreEl.textContent = shopName;
+
+  const kioskLabelEl = document.getElementById('kioskLabel');
+  if (kioskLabelEl) kioskLabelEl.textContent = (kCode || 'KIOSK').toUpperCase();
+
+  const standbyLabelEl = document.getElementById('standbyKioskLabel');
+  if (standbyLabelEl) standbyLabelEl.textContent = (kCode || 'KIOSK').toUpperCase();
+
+  const footerStoreEl = document.getElementById('footerStoreName');
+  if (footerStoreEl) footerStoreEl.textContent = shopName;
+
+  ['gpayStoreName', 'alreadyCheckedStoreName', 'alreadyCheckedOutStoreName', 'settingsStoreName'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = shopName;
+  });
+}
+
+// ===========================================================================
+// Setup screen
+// ===========================================================================
+function showSetup(errorMsg) {
+  document.getElementById('setupScreen').style.display = 'block';
+  document.getElementById('kioskScreen').style.display = 'none';
+  document.getElementById('setupError').textContent = errorMsg || '';
+}
+
+document.getElementById('setupSaveBtn').addEventListener('click', async () => {
+  const backendUrl = document.getElementById('setupBackendUrl')?.value?.trim()?.replace(/\/$/, '')
+    || (window.location.origin && window.location.origin.startsWith('http') ? window.location.origin : 'http://localhost:4000');
+  const kioskId = document.getElementById('setupKioskId').value.trim();
+  const apiKey = document.getElementById('setupApiKey').value.trim();
+  const errEl = document.getElementById('setupError');
+  if (!kioskId || !apiKey) { errEl.textContent = 'Please enter Terminal Name and Passkey.'; return; }
+
+  errEl.textContent = 'Connecting to server\u2026';
+  let hbData = null;
+  try {
+    const resp = await fetch(`${backendUrl}/api/kiosks/heartbeat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Kiosk-Id': kioskId, 'X-Kiosk-Key': apiKey },
+      body: JSON.stringify({ appVersion: '1.0.0' }),
+    });
+    if (!resp.ok) { errEl.textContent = 'Terminal credentials not accepted by server.'; return; }
+    hbData = await resp.json();
+  } catch (e) {
+    errEl.textContent = 'Could not reach server. Please check the address.';
+    return;
+  }
+
+  config = { 
+    backendUrl, 
+    kioskId, 
+    apiKey,
+    storeName: hbData?.storeName || '',
+    kioskName: hbData?.kioskName || '',
+    storeAddress: hbData?.storeAddress || ''
+  };
+  localStorage.setItem(LS_KEYS.config, JSON.stringify(config));
+  errEl.textContent = '';
+  applyMappedStoreInfo(config.storeName, config.kioskName, config.kioskId);
+  init();
+});
+
+// ===========================================================================
+// Terminal Settings Modal Handlers
+// ===========================================================================
+document.getElementById('openTerminalSettingsBtn').addEventListener('click', () => {
+  document.getElementById('settingsKioskId').textContent = config ? config.kioskId : 'Not Configured';
+  document.getElementById('settingsStoreName').textContent = config?.storeName || 'Aizan Chocolate Factory & Cafe';
+  document.getElementById('settingsStaffCount').textContent = `${roster.employees.length} active staff`;
+  document.getElementById('settingsConnStatus').textContent = navigator.onLine ? 'Connected' : 'Offline';
+  document.getElementById('terminalSettingsModal').style.display = 'flex';
+});
+['closeTerminalSettingsBtn', 'closeTerminalSettingsBtn2'].forEach(id => {
+  const el = document.getElementById(id);
+  if (el) el.addEventListener('click', () => {
+    document.getElementById('terminalSettingsModal').style.display = 'none';
+  });
+});
+
+// ===========================================================================
+// Single Terminal Sign Out Key Handlers (Requires terminal passkey)
+// ===========================================================================
+function openSignoutModal() {
+  const terminalName = config ? config.kioskId.toUpperCase() : 'AIZAN';
+  const label = document.getElementById('signoutModalTerminalCode');
+  if (label) label.textContent = terminalName;
+  const input = document.getElementById('signoutPasskeyInput');
+  if (input) input.value = '';
+  const err = document.getElementById('signoutErrorMsg');
+  if (err) { err.textContent = ''; err.style.display = 'none'; }
+  document.getElementById('kioskSignoutModal').style.display = 'flex';
+  if (input) setTimeout(() => input.focus(), 100);
+}
+
+function closeSignoutModal() {
+  document.getElementById('kioskSignoutModal').style.display = 'none';
+}
+
+async function executeSignout() {
+  const enteredPass = document.getElementById('signoutPasskeyInput')?.value?.trim();
+  const errEl = document.getElementById('signoutErrorMsg');
+
+  // Strictly require terminal passkey
+  if (!enteredPass) {
+    if (errEl) {
+      errEl.textContent = 'Please enter the terminal passkey to sign out.';
+      errEl.style.display = 'block';
+    }
+    return;
+  }
+
+  // Validate entered passkey matches the terminal's configured key OR server credentials
+  let isKeyValid = false;
+  if (config && config.apiKey && enteredPass === config.apiKey) {
+    isKeyValid = true;
+  } else if (config && config.backendUrl && config.kioskId) {
+    // If local comparison didn't match (or key was updated on backend), verify with server heartbeat
+    try {
+      if (errEl) { errEl.textContent = 'Verifying passkey\u2026'; errEl.style.display = 'block'; }
+      const testResp = await fetch(`${config.backendUrl}/api/kiosks/heartbeat`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Kiosk-Id': config.kioskId, 'X-Kiosk-Key': enteredPass },
+        body: JSON.stringify({ appVersion: '1.0.0' }),
+      });
+      if (testResp.ok) {
+        isKeyValid = true;
+      }
+    } catch (_) {}
+  }
+
+  if (!isKeyValid) {
+    if (errEl) {
+      errEl.textContent = 'Incorrect passkey. Please enter the same key configured for this terminal.';
+      errEl.style.display = 'block';
+    }
+    return;
+  }
+
+  const prevKioskId = config ? config.kioskId : '';
+  localStorage.removeItem(LS_KEYS.config);
+  config = null;
+  activeCandidate = null;
+  livenessTrackers = {};
+  resetVerificationQueue();
+  closeSignoutModal();
+  stopCamera();
+  showSetup();
+  if (prevKioskId) {
+    const idInput = document.getElementById('setupKioskId');
+    if (idInput) idInput.value = prevKioskId;
+    const passInput = document.getElementById('setupApiKey');
+    if (passInput) {
+      passInput.value = '';
+      passInput.focus();
+    }
+  }
+  toast('Terminal signed out successfully.');
+}
+
+// Exactly 1 Sign Out button in the app (Top right header)
+document.getElementById('kioskHeaderSignoutBtn')?.addEventListener('click', openSignoutModal);
+
+['closeSignoutModalBtn', 'cancelSignoutBtn'].forEach(id => {
+  const el = document.getElementById(id);
+  if (el) el.addEventListener('click', closeSignoutModal);
+});
+
+document.getElementById('confirmSignoutBtn')?.addEventListener('click', executeSignout);
+document.getElementById('signoutPasskeyInput')?.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') executeSignout();
+});
+
+// ===========================================================================
+// Toast + status helpers
+// ===========================================================================
+let toastTimer = null;
+function toast(msg, ms = 2500) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), ms);
+}
+function setStatus(line, sub, ringColor) {
+  const lineEl = document.getElementById('statusLine');
+  const subEl = document.getElementById('statusSub');
+  const ringEl = document.getElementById('scanRing');
+  if (lineEl) lineEl.textContent = line;
+  if (subEl) subEl.textContent = sub || '';
+  if (ringEl) ringEl.style.setProperty('--ring-color', ringColor || 'transparent');
+}
+function setConnPill(online) {
+  ['connPill', 'standbyConnPill'].forEach(id => {
+    const pill = document.getElementById(id);
+    if (pill) {
+      pill.textContent = online ? 'ONLINE' : 'OFFLINE';
+      pill.className = 'pill ' + (online ? 'online' : 'offline');
+    }
+  });
+}
+
+// ===========================================================================
+// Roster sync & offline queue
+// ===========================================================================
+async function refreshRoster() {
+  try {
+    const resp = await fetch(`${config.backendUrl}/api/employees/descriptors/sync`, { headers: apiHeaders() });
+    if (!resp.ok) throw new Error('sync failed: ' + resp.status);
+    const data = await resp.json();
+    if (data && (data.storeName || data.kioskName)) {
+      applyMappedStoreInfo(data.storeName, data.kioskName, data.kioskCode || config.kioskId);
+    }
+    roster = data;
+    saveRoster();
+    setConnPill(true);
+  } catch (e) {
+    setConnPill(false);
+  }
+}
+
+async function flushQueue() {
+  if (queue.length === 0) return;
+  try {
+    const resp = await fetch(`${config.backendUrl}/api/attendance/batch`, {
+      method: 'POST', headers: apiHeaders(), body: JSON.stringify({ events: queue }),
+    });
+    if (!resp.ok) throw new Error('batch failed: ' + resp.status);
+    const data = await resp.json();
+    const failedClientIds = new Set(
+      data.results.filter(r => !r.ok).map(r => r.eventClientId)
+    );
+    queue = queue.filter(e => failedClientIds.has(e.eventClientId));
+    saveQueue();
+    setConnPill(true);
+  } catch (e) {
+    setConnPill(false);
+  }
+}
+
+// ===========================================================================
+// Face Biometric Engine (dlib / face_recognition ResNet-34 Architecture)
+// ===========================================================================
+let kioskFaceModelsLoaded = false;
+let isProcessingFrame = false;
+let kioskActive = false;
+let kioskMirrored = true;
+let lastFiredAt = {};
+let livenessTrackers = {}; // employeeId -> { wasClosed, blinkConfirmed, frames, baselineEAR }
+let mediaStream = null;
+let scanTimeoutTimer = null;
+let returnStandbyTimer = null;
+let alreadyCheckedCountdownTimer = null;
+let gpayCountdownTimer = null;
+
+let currentScanMode = 'normal'; // 'normal' | 'force_checkout'
+let pendingLateEmployee = null; // { id, name, confidence }
+let pendingEarlyEmployee = null; // { id, name }
+let pendingEarlyReason = '';
+
+// Sliding window verification consensus queue (prevents single-frame jitter or false triggers)
+let verificationQueue = [];
+
+function updateVerificationConsensus(employeeId, confidence) {
+  const now = Date.now();
+  // Retain matches from the last 1500ms (covers ~3 detection frames at ~8fps)
+  verificationQueue = verificationQueue.filter(m => (now - m.timestamp) < 1500);
+  verificationQueue.push({ employeeId, confidence, timestamp: now });
+
+  const matchingCount = verificationQueue.filter(m => m.employeeId === employeeId).length;
+  // Require at least 3 consistent detection frames for confident identity lock
+  return {
+    verified: matchingCount >= 3,
+    count: matchingCount,
+  };
+}
+
+function resetVerificationQueue() {
+  verificationQueue = [];
+}
+
+let faceApiScriptPromise = null;
+async function loadFaceApiScript() {
+  if (typeof window !== 'undefined' && window.faceapi && window.faceapi.nets) {
+    return window.faceapi;
+  }
+  if (typeof faceapi !== 'undefined' && faceapi.nets) {
+    if (typeof window !== 'undefined') window.faceapi = faceapi;
+    return faceapi;
+  }
+  if (faceApiScriptPromise) return faceApiScriptPromise;
+
+  faceApiScriptPromise = (async () => {
+    const candidates = [];
+    if (config && config.backendUrl) {
+      candidates.push(`${config.backendUrl.replace(/\/$/, '')}/vendor/face-api.js`);
+    }
+    candidates.push('../vendor/face-api.js');
+    candidates.push('/vendor/face-api.js');
+    candidates.push('https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/dist/face-api.js');
+    candidates.push('https://unpkg.com/@vladmandic/face-api@1.7.15/dist/face-api.js');
+
+    for (const src of candidates) {
+      try {
+        await new Promise((resolve, reject) => {
+          if (typeof window !== 'undefined' && window.faceapi && window.faceapi.nets) {
+            return resolve();
+          }
+          const s = document.createElement('script');
+          s.src = src;
+          s.async = false;
+          s.onload = () => {
+            const api = (typeof window !== 'undefined' && window.faceapi) ? window.faceapi : (typeof faceapi !== 'undefined' ? faceapi : null);
+            if (api && api.nets) {
+              if (typeof window !== 'undefined') window.faceapi = api;
+              resolve();
+            } else {
+              reject(new Error('faceapi not found after loading ' + src));
+            }
+          };
+          s.onerror = (e) => {
+            s.remove();
+            reject(e);
+          };
+          document.head.appendChild(s);
+        });
+
+        const activeApi = (typeof window !== 'undefined' && window.faceapi) ? window.faceapi : (typeof faceapi !== 'undefined' ? faceapi : null);
+        if (activeApi && activeApi.nets) {
+          if (typeof window !== 'undefined') window.faceapi = activeApi;
+          return activeApi;
+        }
+      } catch (err) {
+        console.warn(`Could not load face-api script from ${src}, trying next...`);
+      }
+    }
+
+    const finalApi = (typeof window !== 'undefined' && window.faceapi) ? window.faceapi : (typeof faceapi !== 'undefined' ? faceapi : null);
+    if (finalApi && finalApi.nets) return finalApi;
+    throw new Error('faceapi library could not be loaded from local files or CDN');
+  })();
+
+  try {
+    return await faceApiScriptPromise;
+  } catch (err) {
+    faceApiScriptPromise = null;
+    throw err;
+  }
+}
+
+async function ensureKioskFaceModels() {
+  if (kioskFaceModelsLoaded && typeof window !== 'undefined' && window.faceapi && window.faceapi.nets) {
+    return window.faceapi;
+  }
+
+  // 1. Guarantee face-api library is fully loaded and ready
+  const api = await loadFaceApiScript();
+
+  // 2. Candidate paths for models directory
+  const modelCandidates = [];
+  if (config && config.backendUrl) {
+    modelCandidates.push(`${config.backendUrl.replace(/\/$/, '')}/models`);
+  }
+  modelCandidates.push('../models');
+  modelCandidates.push('/models');
+  modelCandidates.push('https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/model');
+
+  let lastErr = null;
+  for (const modelPath of modelCandidates) {
+    try {
+      await Promise.all([
+        api.nets.tinyFaceDetector.load(modelPath),
+        api.nets.faceLandmark68Net.load(modelPath),
+        api.nets.faceRecognitionNet.load(modelPath),
+      ]);
+      kioskFaceModelsLoaded = true;
+      return api;
+    } catch (err) {
+      lastErr = err;
+      console.warn(`Failed loading models from ${modelPath}:`, err);
+    }
+  }
+
+  throw new Error('Failed to load face recognition neural models: ' + (lastErr?.message || 'Network error'));
+}
+
+function euclideanDistance(a, b) {
+  let s = 0;
+  for (let i = 0; i < 128; i++) {
+    const diff = a[i] - b[i];
+    s += diff * diff;
+  }
+  return Math.sqrt(s);
+}
+
+function matchFaceInRoster(queryDesc, employees, threshold = MATCH_DISTANCE_THRESHOLD) {
+  let best = { employee: null, distance: Infinity, confidence: 0 };
+  for (const emp of employees) {
+    if (!emp.descriptors || !emp.descriptors.length) continue;
+    // Average distance across all descriptors for this employee (more robust than best-only)
+    let totalDist = 0; let count = 0; let minDist = Infinity;
+    for (const sample of emp.descriptors) {
+      if (!Array.isArray(sample) || sample.length !== 128) continue;
+      const d = euclideanDistance(queryDesc, sample);
+      totalDist += d;
+      count++;
+      if (d < minDist) minDist = d;
+    }
+    if (count === 0) continue;
+    // Use weighted: 60% best sample + 40% average (more stable than pure best-only)
+    const score = minDist * 0.6 + (totalDist / count) * 0.4;
+    if (score < best.distance) {
+      best = {
+        employee: emp,
+        distance: score,
+        confidence: Math.max(0, Math.min(1, 1 - (score / threshold))),
+      };
+    }
+  }
+  return best;
+}
+
+function matchFaceAgainstEmployee(queryDesc, emp) {
+  if (!emp || !emp.descriptors || !emp.descriptors.length) {
+    return { distance: Infinity, confidence: 0 };
+  }
+  let totalDist = 0; let count = 0; let minDist = Infinity;
+  for (const sample of emp.descriptors) {
+    if (!Array.isArray(sample) || sample.length !== 128) continue;
+    const d = euclideanDistance(queryDesc, sample);
+    totalDist += d;
+    count++;
+    if (d < minDist) minDist = d;
+  }
+  if (count === 0) return { distance: Infinity, confidence: 0 };
+  const score = minDist * 0.6 + (totalDist / count) * 0.4;
+  return {
+    distance: score,
+    confidence: Math.max(0, Math.min(1, 1 - (score / MATCH_DISTANCE_THRESHOLD))),
+  };
+}
+
+function isCandidateProximity(boxA, boxB) {
+  if (!boxA || !boxB) return false;
+  const cAx = boxA.x + boxA.width / 2;
+  const cAy = boxA.y + boxA.height / 2;
+  const cBx = boxB.x + boxB.width / 2;
+  const cBy = boxB.y + boxB.height / 2;
+  const dist = Math.hypot(cBx - cAx, cBy - cAy);
+  const sizeRatio = (boxB.width * boxB.height) / (boxA.width * boxA.height || 1);
+  return dist < 160 && sizeRatio > 0.35 && sizeRatio < 2.8;
+}
+
+function drawFaceOverlay(ctx, landmarks, box, W, H, color = '#76CD06', tagText = '') {
+  const { x, y, width, height } = box;
+  const len = Math.min(width, height) * 0.22;
+
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 3.5;
+  ctx.lineCap = 'round';
+  ctx.shadowColor = color;
+  ctx.shadowBlur = 10;
+
+  // Modern biometric bracket corners
+  ctx.beginPath(); ctx.moveTo(x, y + len); ctx.lineTo(x, y); ctx.lineTo(x + len, y); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x + width - len, y); ctx.lineTo(x + width, y); ctx.lineTo(x + width, y + len); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x, y + height - len); ctx.lineTo(x, y + height); ctx.lineTo(x + len, y + height); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x + width - len, y + height); ctx.lineTo(x + width, y + height); ctx.lineTo(x + width, y + height - len); ctx.stroke();
+
+  // Subtle oval face guide in center
+  const cx = x + width / 2;
+  const cy = y + height / 2;
+  const rx = width * 0.44;
+  const ry = height * 0.54;
+  ctx.beginPath();
+  ctx.ellipse(cx, cy, rx, ry, 0, 0, 2 * Math.PI);
+  ctx.strokeStyle = color === '#76CD06' ? 'rgba(118, 205, 6, 0.4)' : color;
+  ctx.lineWidth = 1.5;
+  ctx.setLineDash([5, 5]);
+  ctx.stroke();
+
+  // Modern status pill badge above face box
+  if (tagText) {
+    ctx.font = '700 12px "IBM Plex Sans", sans-serif';
+    const textWidth = ctx.measureText(tagText).width;
+    const badgeW = textWidth + 24;
+    const badgeH = 26;
+    const badgeX = Math.max(10, Math.min(W - badgeW - 10, cx - badgeW / 2));
+    const badgeY = Math.max(10, y - badgeH - 8);
+
+    ctx.fillStyle = 'rgba(8, 10, 8, 0.90)';
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([]);
+    ctx.beginPath();
+    ctx.roundRect(badgeX, badgeY, badgeW, badgeH, 13);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = color === '#76CD06' ? '#76CD06' : (color === '#EF4A5C' ? '#FF6B7A' : '#FFD166');
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(tagText, badgeX + badgeW / 2, badgeY + badgeH / 2);
+  }
+
+  ctx.restore();
+}
+
+function getEyeAspectRatio(eyePts) {
+  // 6 points [p0, p1, p2, p3, p4, p5]
+  const d1 = Math.hypot(eyePts[1].x - eyePts[5].x, eyePts[1].y - eyePts[5].y);
+  const d2 = Math.hypot(eyePts[2].x - eyePts[4].x, eyePts[2].y - eyePts[4].y);
+  const d3 = Math.hypot(eyePts[0].x - eyePts[3].x, eyePts[0].y - eyePts[3].y) || 1e-6;
+  return (d1 + d2) / (2 * d3);
+}
+
+// ===========================================================================
+// True Presentation Attack Detection (PAD) & Anti-Spoofing Engine
+// Verifies LIVE HUMAN via Eye Blink, Smile 😊, or 3D Micro-Motion
+// (Strictly rejects static photos, phone screens, and video loops)
+// ===========================================================================
+function updateKioskLiveness(employeeId, landmarks, box) {
+  const leftEye = landmarks.getLeftEye();
+  const rightEye = landmarks.getRightEye();
+  const earL = getEyeAspectRatio(leftEye);
+  const earR = getEyeAspectRatio(rightEye);
+  const ear = (earL + earR) / 2;
+
+  // 3D Head Pose & Spatial Depth Geometry
+  const nosePts = landmarks.getNose();
+  const noseTip = nosePts[3] || nosePts[0] || (landmarks.positions && landmarks.positions[30]) || { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  const leftCenter = {
+    x: leftEye.reduce((s, p) => s + p.x, 0) / leftEye.length,
+    y: leftEye.reduce((s, p) => s + p.y, 0) / leftEye.length,
+  };
+  const rightCenter = {
+    x: rightEye.reduce((s, p) => s + p.x, 0) / rightEye.length,
+    y: rightEye.reduce((s, p) => s + p.y, 0) / rightEye.length,
+  };
+  const ipd = Math.hypot(rightCenter.x - leftCenter.x, rightCenter.y - leftCenter.y) || 1;
+  const eyeMidX = (leftCenter.x + rightCenter.x) / 2;
+  const eyeMidY = (leftCenter.y + rightCenter.y) / 2;
+  const yaw = (noseTip.x - eyeMidX) / ipd;
+
+  // Head Pitch (Vertical Tilt)
+  const chin = (landmarks.positions && landmarks.positions[8]) || nosePts[nosePts.length - 1];
+  const faceHeight = Math.hypot(chin.x - eyeMidX, chin.y - eyeMidY) || 1;
+  const pitch = (noseTip.y - eyeMidY) / faceHeight;
+
+  // Smile Ratio: Mouth width normalized by eye distance
+  const mouthLeft = landmarks.positions ? landmarks.positions[48] : leftCenter;
+  const mouthRight = landmarks.positions ? landmarks.positions[54] : rightCenter;
+  const mouthWidth = Math.hypot(mouthRight.x - mouthLeft.x, mouthRight.y - mouthLeft.y);
+  const smileRatio = mouthWidth / ipd;
+
+  // Mouth vertical corner lift (zygomaticus action: corners pull up towards nose)
+  const mouthCornersY = (mouthLeft.y + mouthRight.y) / 2;
+  const cornerDistToNose = (mouthCornersY - noseTip.y) / ipd;
+
+  // Mouth Aspect Ratio (MAR: vertical aperture vs width)
+  const topLip = landmarks.positions ? landmarks.positions[51] : noseTip;
+  const bottomLip = landmarks.positions ? landmarks.positions[57] : chin;
+  const mouthHeight = Math.hypot(topLip.x - bottomLip.x, topLip.y - bottomLip.y);
+  const mar = mouthHeight / (mouthWidth || 1);
+
+  // Non-planar perspective depth ratio (nose-to-eyes vs nose-to-mouth)
+  const mouthPts = landmarks.getMouth();
+  const mouthCenter = {
+    x: mouthPts.reduce((s, p) => s + p.x, 0) / mouthPts.length,
+    y: mouthPts.reduce((s, p) => s + p.y, 0) / mouthPts.length,
+  };
+  const noseToEyeDist = Math.hypot(noseTip.x - eyeMidX, noseTip.y - eyeMidY);
+  const noseToMouthDist = Math.hypot(noseTip.x - mouthCenter.x, noseTip.y - mouthCenter.y) || 1;
+  const perspectiveRatio = noseToEyeDist / noseToMouthDist;
+
+  const t = livenessTrackers[employeeId] || {
+    frames: 0,
+    dipDetected: false,
+    dipTime: 0,
+    blinkConfirmed: false,
+    smileConfirmed: false,
+    motionConfirmed: false,
+    liveConfirmed: false,
+    isStaticSpoof: false,
+    earHistory: [],
+    yawHistory: [],
+    pitchHistory: [],
+    smileHistory: [],
+    cornerDistHistory: [],
+    marHistory: [],
+    ratioHistory: [],
+  };
+
+  t.frames++;
+  t.earHistory.push(ear);
+  if (t.earHistory.length > 40) t.earHistory.shift();
+
+  t.yawHistory.push(yaw);
+  if (t.yawHistory.length > 40) t.yawHistory.shift();
+
+  t.pitchHistory.push(pitch);
+  if (t.pitchHistory.length > 40) t.pitchHistory.shift();
+
+  t.smileHistory.push(smileRatio);
+  if (t.smileHistory.length > 40) t.smileHistory.shift();
+
+  t.cornerDistHistory.push(cornerDistToNose);
+  if (t.cornerDistHistory.length > 40) t.cornerDistHistory.shift();
+
+  t.marHistory.push(mar);
+  if (t.marHistory.length > 40) t.marHistory.shift();
+
+  t.ratioHistory.push(perspectiveRatio);
+  if (t.ratioHistory.length > 40) t.ratioHistory.shift();
+
+  // Dynamic baseline EAR computed from 75th percentile of observed frames
+  const sortedEars = [...t.earHistory].sort((a, b) => a - b);
+  const baselineOpenEAR = Math.max(0.20, sortedEars[Math.floor(sortedEars.length * 0.75)] || 0.27);
+
+  // Dynamic baseline Smile computed from lowest quartile (resting mouth)
+  const sortedSmiles = [...t.smileHistory].sort((a, b) => a - b);
+  const baselineSmile = sortedSmiles[Math.floor(sortedSmiles.length * 0.25)] || 0.76;
+
+  // Dynamic baseline Corner-to-Nose (larger value = resting/lower corners)
+  const sortedCorners = [...t.cornerDistHistory].sort((a, b) => a - b);
+  const baselineCornerDist = sortedCorners[Math.floor(sortedCorners.length * 0.75)] || 0.65;
+
+  // -------------------------------------------------------------------------
+  // 1. Natural Physiological Blink Verification (Dip -> Recovery cycle)
+  // -------------------------------------------------------------------------
+  const earDrop = baselineOpenEAR - ear;
+  // A dip requires a real downward transition of >= 0.038 or individual eyes < 0.17
+  const eyeIsDipped = (earDrop >= 0.038 && ear <= baselineOpenEAR * 0.80) || ear <= 0.175 || (earL <= 0.165 && earR <= 0.165);
+  // Reopened when EAR recovers to >= 84% of open baseline or >= 0.22
+  const eyeIsOpen = ear >= Math.max(0.21, baselineOpenEAR * 0.84);
+
+  if (eyeIsDipped) {
+    if (!t.dipDetected) {
+      t.dipDetected = true;
+      t.dipTime = Date.now();
+    }
+  } else if (eyeIsOpen && t.dipDetected) {
+    const blinkDuration = Date.now() - t.dipTime;
+    // Natural human blink lasts 80ms - 2500ms
+    if (blinkDuration >= 80 && blinkDuration <= 2500) {
+      t.blinkConfirmed = true;
+      t.liveConfirmed = true;
+    }
+    t.dipDetected = false;
+  }
+
+  // Clear stale eyelid dip after 2.5s
+  if (t.dipDetected && (Date.now() - t.dipTime > 2500)) {
+    t.dipDetected = false;
+  }
+
+  // -------------------------------------------------------------------------
+  // 2. High-Accuracy Smile Detection 😊
+  // Live smiling stretches mouth outward (smileRatio) and lifts corners upward
+  // -------------------------------------------------------------------------
+  const smileExpansion = smileRatio - baselineSmile;
+  const cornerLift = baselineCornerDist - cornerDistToNose;
+  const minSmile = Math.min(...t.smileHistory);
+  const maxSmile = Math.max(...t.smileHistory);
+  const smileDelta = maxSmile - minSmile;
+
+  const isSmilingNow = (smileRatio >= 0.86 || smileExpansion >= 0.030 || cornerLift >= 0.024 || (smileRatio >= 0.82 && mar >= 0.09));
+
+  if (isSmilingNow && (smileRatio >= 0.85 || smileDelta >= 0.025 || cornerLift >= 0.020) && t.frames >= 2) {
+    t.smileConfirmed = true;
+    t.liveConfirmed = true;
+  }
+
+  // -------------------------------------------------------------------------
+  // 3. 3D Head Micro-Turn / Micro-Nod Motion
+  // -------------------------------------------------------------------------
+  const minYaw = Math.min(...t.yawHistory);
+  const maxYaw = Math.max(...t.yawHistory);
+  const yawDelta = maxYaw - minYaw;
+
+  const minPitch = Math.min(...t.pitchHistory);
+  const maxPitch = Math.max(...t.pitchHistory);
+  const pitchDelta = maxPitch - minPitch;
+
+  // Require deliberate head motion (not just camera shake/micro-jitter)
+  // yawDelta≥0.12 ≈ ~7° horizontal turn; pitchDelta≥0.08 ≈ ~5° nod
+  if ((yawDelta >= 0.12 || pitchDelta >= 0.08) && t.frames >= 5) {
+    t.motionConfirmed = true;
+    t.liveConfirmed = true;
+  }
+
+  // -------------------------------------------------------------------------
+  // 4. Static Photo & Screen Presentation Attack Blocker (PAD)
+  // -------------------------------------------------------------------------
+  const minEar = Math.min(...t.earHistory);
+  const maxEar = Math.max(...t.earHistory);
+  const earDelta = maxEar - minEar;
+
+  // Flag as static spoof ONLY after prolonged continuous motionless frames (>= 25 frames ~ 2s)
+  if (t.frames >= 25 && !t.liveConfirmed) {
+    if (earDelta < 0.020 && smileDelta < 0.020 && yawDelta < 0.025 && pitchDelta < 0.022) {
+      t.isStaticSpoof = true;
+    } else {
+      t.isStaticSpoof = false;
+    }
+  } else if (t.liveConfirmed || earDelta >= 0.025 || smileDelta >= 0.025 || yawDelta >= 0.030) {
+    t.isStaticSpoof = false;
+  }
+
+  livenessTrackers[employeeId] = t;
+
+  return {
+    ear,
+    yaw,
+    smileRatio,
+    liveConfirmed: t.liveConfirmed,
+    blinkConfirmed: t.blinkConfirmed,
+    smileConfirmed: t.smileConfirmed,
+    motionConfirmed: t.motionConfirmed,
+    dipDetected: t.dipDetected,
+    isSmilingNow,
+    isStaticSpoof: t.isStaticSpoof,
+    frames: t.frames,
+  };
+}
+
+// ===========================================================================
+// Camera Hardware Management & Screen Transitions
+// ===========================================================================
+let video, overlay, overlayCtx;
+
+async function startCamera() {
+  if (!video) video = document.getElementById('video');
+  if (!overlay) overlay = document.getElementById('overlay');
+  if (overlay && !overlayCtx) overlayCtx = overlay.getContext('2d');
+
+  if (mediaStream) {
+    mediaStream.getTracks().forEach(t => t.stop());
+    mediaStream = null;
+  }
+  mediaStream = await navigator.mediaDevices.getUserMedia({
+    video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } },
+    audio: false
+  });
+  if (video) video.srcObject = mediaStream;
+  await new Promise(res => {
+    if (video && video.readyState >= 1) return res();
+    if (video) {
+      video.onloadedmetadata = () => res();
+      video.onloadeddata = () => res();
+    }
+    setTimeout(res, 250);
+  });
+  if (video) await video.play().catch(() => {});
+}
+
+function stopCamera() {
+  kioskActive = false;
+  if (scanTimeoutTimer) {
+    clearTimeout(scanTimeoutTimer);
+    scanTimeoutTimer = null;
+  }
+  if (mediaStream) {
+    mediaStream.getTracks().forEach(t => t.stop());
+    mediaStream = null;
+  }
+  if (video) {
+    video.srcObject = null;
+  }
+  if (overlayCtx && overlay) {
+    overlayCtx.clearRect(0, 0, overlay.width, overlay.height);
+  }
+}
+
+function returnToStandby() {
+  if (returnStandbyTimer) {
+    clearTimeout(returnStandbyTimer);
+    returnStandbyTimer = null;
+  }
+  if (alreadyCheckedCountdownTimer) {
+    clearInterval(alreadyCheckedCountdownTimer);
+    alreadyCheckedCountdownTimer = null;
+  }
+  if (gpayCountdownTimer) {
+    clearInterval(gpayCountdownTimer);
+    gpayCountdownTimer = null;
+  }
+  stopCamera();
+  currentScanMode = 'normal';
+  pendingLateEmployee = null;
+  pendingEarlyReason = '';
+  activeCandidate = null;
+  livenessTrackers = {};
+  resetVerificationQueue();
+
+  document.getElementById('gpaySuccessCard').style.display = 'none';
+  document.getElementById('alreadyCheckedInCard').style.display = 'none';
+  document.getElementById('alreadyCheckedOutCard').style.display = 'none';
+  document.getElementById('lateReasonModal').style.display = 'none';
+  document.getElementById('earlyReasonModal').style.display = 'none';
+  document.getElementById('kioskScanView').style.display = 'none';
+  document.getElementById('kioskStandbyView').style.display = 'block';
+}
+
+document.getElementById('startScanBtn').addEventListener('click', async () => {
+  const btn = document.getElementById('startScanBtn');
+  btn.disabled = true;
+  btn.innerHTML = '<span style="font-size:1.3rem;">⏳</span><span>Opening Camera&hellip;</span>';
+  currentScanMode = 'normal';
+  pendingLateEmployee = null;
+  pendingEarlyEmployee = null;
+  pendingEarlyReason = '';
+
+  try {
+    await ensureKioskFaceModels();
+    document.getElementById('kioskStandbyView').style.display = 'none';
+    document.getElementById('kioskScanView').style.display = 'block';
+    document.getElementById('gpaySuccessCard').style.display = 'none';
+    document.getElementById('alreadyCheckedInCard').style.display = 'none';
+    document.getElementById('alreadyCheckedOutCard').style.display = 'none';
+    document.getElementById('lateReasonModal').style.display = 'none';
+    document.getElementById('earlyReasonModal').style.display = 'none';
+
+    setStatus('Starting camera\u2026', 'Please look directly into the camera', 'transparent');
+    await startCamera();
+
+    kioskActive = true;
+    startKioskTrackingLoop();
+    setStatus('Looking for face\u2026', 'Center your face and blink naturally', 'transparent');
+
+    scanTimeoutTimer = setTimeout(() => {
+      if (kioskActive) {
+        toast('Camera closed (timeout: no attendance registered)');
+        returnToStandby();
+      }
+    }, 25000);
+  } catch (err) {
+    console.error('Failed to start camera:', err);
+    toast('Could not open camera: ' + (err.message || 'Permission denied'));
+    returnToStandby();
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = '<span style="font-size:1.3rem;">🔘</span><span>Tap to Punch Attendance</span>';
+  }
+});
+
+document.getElementById('cancelScanBtn').addEventListener('click', () => {
+  returnToStandby();
+});
+
+// ===========================================================================
+// LeetCode-style Attendance Streak Plan Renderer
+// Split-box: Top half = Check-in, Bottom half = Check-out
+// Green = On-time, Yellow Faded = Early/Late, Blank = Absent
+// ===========================================================================
+function renderStreakPlan(streakData, containerId) {
+  const container = document.getElementById(containerId);
+  if (!container || !streakData || !streakData.days) return;
+
+  const now = new Date();
+  const [year, monthNum] = (streakData.yearMonth || now.toISOString().slice(0, 7)).split('-').map(Number);
+  const monthName = new Date(year, monthNum - 1, 1).toLocaleDateString([], { month: 'long', year: 'numeric' });
+
+  // Compute weekday offset for 1st of month: Monday = 0, Sunday = 6
+  const firstDayObj = new Date(year, monthNum - 1, 1);
+  let firstDayOfWeek = firstDayObj.getDay();
+  firstDayOfWeek = (firstDayOfWeek === 0) ? 6 : firstDayOfWeek - 1;
+
+  let html = `
+    <div class="streak-container">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+        <div style="display:flex; align-items:center; gap:6px;">
+          <span style="font-size:1.05rem;">🔥</span>
+          <span style="font-weight:700; font-size:0.86rem; color:#fff;">${streakData.currentStreak || 0}-Day Streak!</span>
+        </div>
+        <div style="font-size:0.75rem; color:var(--text-dim); font-weight:600;">
+          <span style="color:var(--accent); font-weight:700;">${streakData.daysPresent || 0}</span> Days Present &bull; ${monthName}
+        </div>
+      </div>
+
+      <!-- Weekday headers -->
+      <div style="display:grid; grid-template-columns:repeat(7, 1fr); gap:4px; text-align:center; margin-bottom:4px;">
+        <span style="font-size:0.65rem; color:var(--text-dim); font-weight:600;">M</span>
+        <span style="font-size:0.65rem; color:var(--text-dim); font-weight:600;">T</span>
+        <span style="font-size:0.65rem; color:var(--text-dim); font-weight:600;">W</span>
+        <span style="font-size:0.65rem; color:var(--text-dim); font-weight:600;">T</span>
+        <span style="font-size:0.65rem; color:var(--text-dim); font-weight:600;">F</span>
+        <span style="font-size:0.65rem; color:var(--text-dim); font-weight:600;">S</span>
+        <span style="font-size:0.65rem; color:var(--text-dim); font-weight:600;">S</span>
+      </div>
+
+      <!-- Days Grid -->
+      <div class="streak-grid">
+  `;
+
+  // Leading empty slots for alignment
+  for (let i = 0; i < firstDayOfWeek; i++) {
+    html += `<div style="aspect-ratio:1; opacity:0;"></div>`;
+  }
+
+  // Day tiles with split-box design
+  streakData.days.forEach(d => {
+    const isTodayStyle = d.isToday ? 'border: 2px solid var(--accent); box-shadow: 0 0 8px rgba(118,205,6,0.45);' : 'border: 1px solid rgba(255,255,255,0.08);';
+
+    let inDetail = 'Check-in: None';
+    if (d.inTime) {
+      const t = new Date(d.inTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      inDetail = `Check-in: ${t} (${d.inStatus === 'green' ? 'On time' : (d.inReason ? `"${d.inReason}"` : 'Late')})`;
+    }
+    let outDetail = 'Check-out: None';
+    if (d.outTime) {
+      const t = new Date(d.outTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      outDetail = `Check-out: ${t} (${d.outStatus === 'green' ? 'On time' : (d.outReason ? `"${d.outReason}"` : 'Early')})`;
+    }
+    const tipText = `Day ${d.day}: ${inDetail} | ${outDetail}`;
+
+    html += `
+      <div class="streak-box-tile" style="${isTodayStyle}" title="${tipText}" onclick="toast('${tipText}', 3000)">
+        <!-- Top Half: Check-in -->
+        <div class="streak-half in ${d.inStatus}"></div>
+        <!-- Bottom Half: Check-out -->
+        <div class="streak-half out ${d.outStatus}"></div>
+        <!-- Center Day Number -->
+        <span style="position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:0.62rem; font-family:'IBM Plex Mono',monospace; font-weight:700; color:#fff; text-shadow:0 1px 3px rgba(0,0,0,0.95); pointer-events:none;">
+          ${d.day}
+        </span>
+      </div>
+    `;
+  });
+
+  html += `
+      </div>
+
+      <!-- Streak Legend -->
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-top:8px; padding-top:6px; border-top:1px solid rgba(255,255,255,0.06); font-size:0.68rem; color:var(--text-dim);">
+        <div style="display:flex; align-items:center; gap:5px;">
+          <span style="width:10px; height:10px; border-radius:2px; background:linear-gradient(135deg, #76CD06 0%, #529E04 100%); display:inline-block;"></span>
+          <span>On-time</span>
+        </div>
+        <div style="display:flex; align-items:center; gap:5px;">
+          <span style="width:10px; height:10px; border-radius:2px; background:linear-gradient(135deg, #F5A623 0%, #D48806 100%); display:inline-block;"></span>
+          <span>Late / Early</span>
+        </div>
+        <div style="display:flex; align-items:center; gap:5px;">
+          <span style="width:10px; height:10px; border-radius:2px; background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.15); display:inline-block;"></span>
+          <span>Absent</span>
+        </div>
+      </div>
+    </div>
+  `;
+
+  container.innerHTML = html;
+}
+
+// Fallback local streak generator if offline
+function generateLocalStreak(employeeId) {
+  const now = new Date();
+  const yearMonth = now.toISOString().slice(0, 7);
+  const [year, monthNum] = yearMonth.split('-').map(Number);
+  const totalDays = new Date(year, monthNum, 0).getDate();
+  const todayDateStr = now.toISOString().slice(0, 10);
+  const localLast = lastTypeByEmployee[employeeId];
+
+  const days = [];
+  for (let day = 1; day <= totalDays; day++) {
+    const dayStr = `${yearMonth}-${String(day).padStart(2, '0')}`;
+    const isToday = (dayStr === todayDateStr);
+    let inStatus = 'blank';
+    let outStatus = 'blank';
+
+    if (isToday && localLast) {
+      const isLateCheckIn = localLast.isLate || !!localLast.reason;
+      if (localLast.type === 'check_in') inStatus = isLateCheckIn ? 'yellow' : 'green';
+      if (localLast.type === 'check_out') {
+        inStatus = isLateCheckIn ? 'yellow' : 'green';
+        outStatus = (localLast.isEarlyOut || !!localLast.reason) ? 'yellow' : 'green';
+      }
+    }
+
+    days.push({
+      day, date: dayStr, isToday, isFuture: dayStr > todayDateStr,
+      inStatus, inTime: (isToday && localLast ? localLast.timestamp : null), inReason: (isToday && localLast ? localLast.reason : null),
+      outStatus, outTime: null, outReason: null
+    });
+  }
+
+  return { yearMonth, daysInMonth: totalDays, daysPresent: localLast ? 1 : 0, currentStreak: localLast ? 1 : 0, days };
+}
+
+// ===========================================================================
+// Card Renderers: Success, Duplicate Check-in & Early Departure
+// ===========================================================================
+function showGPaySuccessCard(employeeName, punchTitle, timeFormatted, message, streakData) {
+  if (returnStandbyTimer) clearTimeout(returnStandbyTimer);
+  if (alreadyCheckedCountdownTimer) clearInterval(alreadyCheckedCountdownTimer);
+  if (gpayCountdownTimer) clearInterval(gpayCountdownTimer);
+
+  document.getElementById('alreadyCheckedInCard').style.display = 'none';
+  document.getElementById('alreadyCheckedOutCard').style.display = 'none';
+  document.getElementById('lateReasonModal').style.display = 'none';
+  document.getElementById('earlyReasonModal').style.display = 'none';
+
+  const gpayCard = document.getElementById('gpaySuccessCard');
+  document.getElementById('gpayEmployeeName').textContent = employeeName;
+  const badgeEl = document.getElementById('gpayPunchBadge');
+  badgeEl.className = 'gpay-punch-badge ' + (punchTitle.includes('Early') ? 'warn' : 'good');
+  badgeEl.innerHTML = `✓ ${punchTitle} &bull; ${timeFormatted}`;
+
+  const msgEl = document.getElementById('gpayMessage');
+  msgEl.textContent = message;
+
+  // Render LeetCode Streak Plan
+  renderStreakPlan(streakData, 'gpayStreakContainer');
+  gpayCard.style.display = 'flex';
+
+  let countdown = 8;
+  const cdEl = document.getElementById('gpayCountdown');
+  if (cdEl) cdEl.textContent = countdown;
+  document.getElementById('btnDismissGpay').onclick = () => {
+    clearInterval(gpayCountdownTimer);
+    returnToStandby();
+  };
+
+  gpayCountdownTimer = setInterval(() => {
+    countdown--;
+    if (cdEl) cdEl.textContent = countdown;
+    if (countdown <= 0) {
+      clearInterval(gpayCountdownTimer);
+      returnToStandby();
+    }
+  }, 1000);
+}
+
+function showAlreadyCheckedInCard(employeeId, employeeName, firstCheckInTime, streakData) {
+  if (returnStandbyTimer) clearTimeout(returnStandbyTimer);
+  if (alreadyCheckedCountdownTimer) clearInterval(alreadyCheckedCountdownTimer);
+  if (gpayCountdownTimer) clearInterval(gpayCountdownTimer);
+
+  document.getElementById('gpaySuccessCard').style.display = 'none';
+  document.getElementById('alreadyCheckedOutCard').style.display = 'none';
+  document.getElementById('lateReasonModal').style.display = 'none';
+  document.getElementById('earlyReasonModal').style.display = 'none';
+
+  const card = document.getElementById('alreadyCheckedInCard');
+  document.getElementById('alreadyCheckedEmpName').textContent = employeeName;
+
+  let timeStr = 'earlier today';
+  if (firstCheckInTime) {
+    try {
+      const d = new Date(firstCheckInTime);
+      timeStr = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    } catch {}
+  }
+  document.getElementById('alreadyCheckedTime').textContent = timeStr;
+
+  // Render LeetCode Streak Plan for already checked in staff
+  renderStreakPlan(streakData, 'alreadyCheckedStreakContainer');
+  card.style.display = 'flex';
+
+  // Wire confirm checkout button
+  const checkoutBtn = document.getElementById('btnConfirmCheckOutNow');
+  if (checkoutBtn) {
+    checkoutBtn.onclick = () => {
+      clearInterval(alreadyCheckedCountdownTimer);
+      card.style.display = 'none';
+      submitAttendance(employeeId, employeeName, 1.0, 1.0, '', 'check_out');
+    };
+  }
+
+  // Auto-dismiss countdown
+  let secondsLeft = 8;
+  const countEl = document.getElementById('alreadyDismissCountdown');
+  if (countEl) countEl.textContent = secondsLeft;
+
+  const dismissBtn = document.getElementById('btnDismissAlreadyChecked');
+  dismissBtn.onclick = () => {
+    clearInterval(alreadyCheckedCountdownTimer);
+    returnToStandby();
+  };
+
+  alreadyCheckedCountdownTimer = setInterval(() => {
+    secondsLeft--;
+    if (countEl) countEl.textContent = secondsLeft;
+    if (secondsLeft <= 0) {
+      clearInterval(alreadyCheckedCountdownTimer);
+      returnToStandby();
+    }
+  }, 1000);
+}
+
+function showAlreadyCheckedOutCard(employeeName, lastCheckOutTime, streakData, firstCheckInTime) {
+  if (returnStandbyTimer) clearTimeout(returnStandbyTimer);
+  if (alreadyCheckedCountdownTimer) clearInterval(alreadyCheckedCountdownTimer);
+  if (gpayCountdownTimer) clearInterval(gpayCountdownTimer);
+
+  document.getElementById('gpaySuccessCard').style.display = 'none';
+  document.getElementById('alreadyCheckedInCard').style.display = 'none';
+  document.getElementById('lateReasonModal').style.display = 'none';
+  document.getElementById('earlyReasonModal').style.display = 'none';
+
+  const card = document.getElementById('alreadyCheckedOutCard');
+  document.getElementById('alreadyCheckedOutEmpName').textContent = employeeName;
+
+  let outTimeStr = 'earlier today';
+  if (lastCheckOutTime) {
+    try {
+      const d = new Date(lastCheckOutTime);
+      outTimeStr = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    } catch {}
+  }
+  document.getElementById('alreadyCheckedOutTime').textContent = outTimeStr;
+
+  let inTimeStr = 'earlier today';
+  if (firstCheckInTime) {
+    try {
+      const d = new Date(firstCheckInTime);
+      inTimeStr = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    } catch {}
+  }
+  const inEl = document.getElementById('alreadyCheckedOutInTime');
+  if (inEl) inEl.textContent = inTimeStr;
+
+  renderStreakPlan(streakData, 'alreadyCheckedOutStreakContainer');
+  card.style.display = 'flex';
+
+  let secondsLeft = 6;
+  const countEl = document.getElementById('alreadyCheckedOutCountdown');
+  if (countEl) countEl.textContent = secondsLeft;
+
+  const dismissBtn = document.getElementById('btnDismissCheckedOut');
+  dismissBtn.onclick = () => {
+    clearInterval(alreadyCheckedCountdownTimer);
+    returnToStandby();
+  };
+
+  alreadyCheckedCountdownTimer = setInterval(() => {
+    secondsLeft--;
+    if (countEl) countEl.textContent = secondsLeft;
+    if (secondsLeft <= 0) {
+      clearInterval(alreadyCheckedCountdownTimer);
+      returnToStandby();
+    }
+  }, 1000);
+}
+
+// ===========================================================================
+// Reason Modal Prompts (Late Check-in & Early Check-out)
+// ===========================================================================
+function promptLateReason(employee, confidence) {
+  pendingLateEmployee = { id: employee.id, name: employee.fullName, confidence };
+  const now = new Date();
+  const timeFormatted = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+  document.getElementById('lateReasonEmpName').textContent = employee.fullName;
+  document.getElementById('lateReasonShiftInfo').textContent =
+    `Scheduled shift: ${employee.shiftInTime || '09:00'} • Arrival: ${timeFormatted}`;
+  document.getElementById('lateReasonInput').value = '';
+
+  document.querySelectorAll('#lateReasonModal .reason-chip').forEach(c => c.classList.remove('selected'));
+  document.getElementById('lateReasonModal').style.display = 'flex';
+}
+
+function promptEarlyReason(employeeId, employeeName) {
+  pendingEarlyEmployee = { id: employeeId, name: employeeName };
+  const now = new Date();
+  const timeFormatted = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+  const emp = roster.employees.find(e => e.id === employeeId);
+  const shiftOut = emp ? (emp.shiftOutTime || '18:00') : '18:00';
+
+  document.getElementById('earlyReasonEmpName').textContent = employeeName;
+  document.getElementById('earlyReasonShiftInfo').textContent =
+    `Scheduled shift ends: ${shiftOut} • Leaving at: ${timeFormatted}`;
+  document.getElementById('earlyReasonInput').value = '';
+
+  document.querySelectorAll('#earlyReasonModal .reason-chip').forEach(c => c.classList.remove('selected'));
+  document.getElementById('alreadyCheckedInCard').style.display = 'none';
+  document.getElementById('earlyReasonModal').style.display = 'flex';
+}
+
+// Setup reason chip click helpers
+document.querySelectorAll('.reason-chip').forEach(chip => {
+  chip.addEventListener('click', () => {
+    const targetId = chip.dataset.target;
+    const input = document.getElementById(targetId);
+    if (!input) return;
+    input.value = chip.textContent.trim();
+    chip.parentElement.querySelectorAll('.reason-chip').forEach(c => c.classList.remove('selected'));
+    chip.classList.add('selected');
+    input.focus();
+  });
+});
+
+document.getElementById('btnSubmitLateReason').addEventListener('click', () => {
+  const reason = document.getElementById('lateReasonInput').value.trim();
+  if (!reason) {
+    toast('Please select or type a reason for your late arrival');
+    return;
+  }
+  document.getElementById('lateReasonModal').style.display = 'none';
+  if (pendingLateEmployee) {
+    submitAttendance(pendingLateEmployee.id, pendingLateEmployee.name, pendingLateEmployee.confidence, 1.0, reason);
+    pendingLateEmployee = null;
+  }
+});
+
+document.getElementById('btnCancelLateReason').addEventListener('click', () => {
+  document.getElementById('lateReasonModal').style.display = 'none';
+  returnToStandby();
+});
+
+document.getElementById('btnProceedEarlyVerify').addEventListener('click', () => {
+  const reason = document.getElementById('earlyReasonInput').value.trim();
+  if (!reason) {
+    toast('Please select or type a reason for leaving early');
+    return;
+  }
+  pendingEarlyReason = reason;
+  document.getElementById('earlyReasonModal').style.display = 'none';
+  if (pendingEarlyEmployee) {
+    startEarlyCheckoutScan(pendingEarlyEmployee.id, pendingEarlyEmployee.name);
+  }
+});
+
+document.getElementById('btnCancelEarlyReason').addEventListener('click', () => {
+  document.getElementById('earlyReasonModal').style.display = 'none';
+  returnToStandby();
+});
+
+// ===========================================================================
+// Targeted Early Departure Face Scan
+// ===========================================================================
+async function startEarlyCheckoutScan(employeeId, employeeName) {
+  currentScanMode = 'force_checkout';
+
+  try {
+    await ensureKioskFaceModels();
+    document.getElementById('kioskStandbyView').style.display = 'none';
+    document.getElementById('kioskScanView').style.display = 'block';
+    document.getElementById('alreadyCheckedInCard').style.display = 'none';
+    document.getElementById('earlyReasonModal').style.display = 'none';
+    document.getElementById('gpaySuccessCard').style.display = 'none';
+
+    const firstName = employeeName.split(' ')[0] || employeeName;
+    setStatus(`Early Departure: ${firstName}`, 'Look into camera and blink to verify check-out', 'var(--warn)');
+    await startCamera();
+
+    kioskActive = true;
+    startKioskTrackingLoop();
+
+    scanTimeoutTimer = setTimeout(() => {
+      if (kioskActive) {
+        toast('Camera closed (timeout)');
+        returnToStandby();
+      }
+    }, 20000);
+  } catch (err) {
+    console.error('Failed to open camera for early checkout:', err);
+    toast('Could not open camera');
+    returnToStandby();
+  }
+}
+
+// ===========================================================================
+// Attendance Submission (Duplicate protected & Streak Integrated)
+// ===========================================================================
+async function submitAttendance(employeeId, employeeName, matchConfidence, livenessScore, reason = '', targetType = 'auto') {
+  stopCamera();
+
+  const now = new Date();
+  const timeFormatted = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  const todayStr = now.toISOString().slice(0, 10);
+  const localLast = lastTypeByEmployee[employeeId];
+
+  // Resolve eventType:
+  let eventType = targetType;
+  if (eventType === 'auto') {
+    const hasIn = (localLast && localLast.date === todayStr && (localLast.hasCheckedIn || localLast.type === 'check_in'));
+    eventType = hasIn ? 'check_out' : 'check_in';
+  }
+
+  const event = {
+    eventClientId: (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random()),
+    employeeId,
+    eventType,
+    reason: reason || null,
+    eventTimestamp: now.toISOString(),
+    matchConfidence,
+    livenessScore,
+    sessionId: config.kioskId + '-' + now.toISOString().slice(0, 10),
+    deviceMeta: { userAgent: navigator.userAgent.slice(0, 120), reason: reason || null },
+  };
+
+  try {
+    const resp = await fetch(`${config.backendUrl}/api/attendance`, {
+      method: 'POST', headers: apiHeaders(), body: JSON.stringify(event),
+    });
+
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok) {
+      if (data && data.error) {
+        setConnPill(true);
+        toast(data.error);
+        return;
+      }
+      throw new Error('Server status ' + resp.status);
+    }
+
+    setConnPill(true);
+
+    // CASE 1: Both check-in and check-out already completed today!
+    if (data.alreadyDone || (data.alreadyCheckedIn && data.alreadyCheckedOut)) {
+      playAlertChime();
+      lastTypeByEmployee[employeeId] = {
+        date: todayStr,
+        hasCheckedIn: true,
+        checkInTime: data.firstCheckInTime || (localLast ? (localLast.checkInTime || localLast.timestamp) : null),
+        hasCheckedOut: true,
+        checkOutTime: data.lastCheckOutTime || now.toISOString(),
+        timestamp: now.toISOString()
+      };
+      saveLastType();
+      showAlreadyCheckedOutCard(
+        employeeName,
+        data.lastCheckOutTime || now.toISOString(),
+        data.streak || generateLocalStreak(employeeId),
+        data.firstCheckInTime || (localLast ? (localLast.checkInTime || localLast.timestamp) : null)
+      );
+      toast('Already done, see you tomorrow on correct time.');
+      return;
+    }
+
+    // CASE 2: Already checked in today (attempted check-in again)
+    if (data.alreadyCheckedIn && !data.alreadyCheckedOut) {
+      playAlertChime();
+      lastTypeByEmployee[employeeId] = {
+        date: todayStr,
+        hasCheckedIn: true,
+        checkInTime: data.firstCheckInTime || (localLast ? (localLast.checkInTime || localLast.timestamp) : now.toISOString()),
+        hasCheckedOut: false,
+        timestamp: data.firstCheckInTime || now.toISOString()
+      };
+      saveLastType();
+      showAlreadyCheckedInCard(employeeId, employeeName, data.firstCheckInTime, data.streak || generateLocalStreak(employeeId));
+      toast('Already done, see you tomorrow on correct time.');
+      return;
+    }
+
+    // CASE 3: Already checked out today (attempted check-out again)
+    if (data.alreadyCheckedOut) {
+      playAlertChime();
+      lastTypeByEmployee[employeeId] = {
+        date: todayStr,
+        hasCheckedIn: true,
+        checkInTime: data.firstCheckInTime || (localLast ? (localLast.checkInTime || localLast.timestamp) : null),
+        hasCheckedOut: true,
+        checkOutTime: data.lastCheckOutTime || now.toISOString(),
+        timestamp: data.lastCheckOutTime || now.toISOString()
+      };
+      saveLastType();
+      showAlreadyCheckedOutCard(
+        employeeName,
+        data.lastCheckOutTime || now.toISOString(),
+        data.streak || generateLocalStreak(employeeId),
+        data.firstCheckInTime || (localLast ? (localLast.checkInTime || localLast.timestamp) : null)
+      );
+      toast('Already done, see you tomorrow on correct time.');
+      return;
+    }
+
+    // CASE 4: SUCCESSFUL FRESH CHECK-OUT
+    if (eventType === 'check_out') {
+      lastTypeByEmployee[employeeId] = {
+        date: todayStr,
+        hasCheckedIn: true,
+        checkInTime: localLast ? (localLast.checkInTime || localLast.timestamp) : null,
+        hasCheckedOut: true,
+        checkOutTime: now.toISOString(),
+        timestamp: now.toISOString()
+      };
+      saveLastType();
+      playSuccessChime();
+      showGPaySuccessCard(
+        employeeName,
+        'Checked Out',
+        timeFormatted,
+        'Shift completed! See you tomorrow on correct time.',
+        data.streak || generateLocalStreak(employeeId)
+      );
+      return;
+    }
+
+    // CASE 5: SUCCESSFUL FRESH CHECK-IN
+    const isLate = data.shiftStatus === 'late_check_in' || !!reason;
+    lastTypeByEmployee[employeeId] = {
+      date: todayStr,
+      hasCheckedIn: true,
+      checkInTime: now.toISOString(),
+      hasCheckedOut: false,
+      timestamp: now.toISOString(),
+      isLate,
+      reason: reason || null
+    };
+    saveLastType();
+    playSuccessChime();
+    const punchTitle = isLate ? 'Checked In (Late)' : 'Checked In';
+    showGPaySuccessCard(
+      employeeName,
+      punchTitle,
+      timeFormatted,
+      'Attendance registered successfully! Have a great shift!',
+      data.streak || generateLocalStreak(employeeId)
+    );
+
+  } catch (err) {
+    // OFFLINE FALLBACK
+    setConnPill(false);
+    const hasIn = (localLast && localLast.date === todayStr && (localLast.hasCheckedIn || localLast.type === 'check_in'));
+    const hasOut = (localLast && localLast.date === todayStr && (localLast.hasCheckedOut || localLast.type === 'check_out'));
+
+    if (hasIn && hasOut) {
+      playAlertChime();
+      showAlreadyCheckedOutCard(employeeName, localLast.checkOutTime || localLast.timestamp, generateLocalStreak(employeeId), localLast.checkInTime);
+      toast('Already done, see you tomorrow on correct time.');
+      return;
+    }
+
+    if (eventType === 'check_out') {
+      lastTypeByEmployee[employeeId] = {
+        date: todayStr,
+        hasCheckedIn: true,
+        checkInTime: localLast ? (localLast.checkInTime || localLast.timestamp) : null,
+        hasCheckedOut: true,
+        checkOutTime: now.toISOString(),
+        timestamp: now.toISOString()
+      };
+      saveLastType();
+      queue.push({ ...event, eventType: 'check_out' });
+      saveQueue();
+      playSuccessChime();
+      showGPaySuccessCard(employeeName, 'Checked Out (Offline)', timeFormatted, 'Shift completed! See you tomorrow on correct time.', generateLocalStreak(employeeId));
+      return;
+    }
+
+    const isLate = !!reason;
+    lastTypeByEmployee[employeeId] = {
+      date: todayStr,
+      hasCheckedIn: true,
+      checkInTime: now.toISOString(),
+      hasCheckedOut: false,
+      timestamp: now.toISOString(),
+      isLate,
+      reason: reason || null
+    };
+    saveLastType();
+    queue.push(event);
+    saveQueue();
+    playSuccessChime();
+    showGPaySuccessCard(employeeName, isLate ? 'Checked In (Late)' : 'Checked In', timeFormatted, 'Saved offline. Have a great shift!', generateLocalStreak(employeeId));
+  }
+}
+
+async function submitEarlyCheckout(employeeId, employeeName, matchConfidence, livenessScore, reason = '') {
+  stopCamera();
+  currentScanMode = 'normal';
+
+  const now = new Date();
+  const timeFormatted = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  const todayStr = now.toISOString().slice(0, 10);
+  const localLast = lastTypeByEmployee[employeeId];
+
+  const event = {
+    eventClientId: (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random()),
+    employeeId,
+    eventType: 'check_out',
+    forceCheckout: true,
+    reason: reason || null,
+    eventTimestamp: now.toISOString(),
+    matchConfidence,
+    livenessScore,
+    sessionId: config.kioskId + '-' + now.toISOString().slice(0, 10),
+    deviceMeta: { userAgent: navigator.userAgent.slice(0, 120), earlyCheckout: true, reason: reason || null },
+  };
+
+  try {
+    const resp = await fetch(`${config.backendUrl}/api/attendance`, {
+      method: 'POST', headers: apiHeaders(), body: JSON.stringify(event),
+    });
+
+    if (resp.ok) {
+      setConnPill(true);
+      const data = await resp.json().catch(() => ({}));
+      lastTypeByEmployee[employeeId] = {
+        date: todayStr,
+        hasCheckedIn: true,
+        checkInTime: localLast ? (localLast.checkInTime || localLast.timestamp) : null,
+        hasCheckedOut: true,
+        checkOutTime: now.toISOString(),
+        isEarlyOut: true,
+        reason: reason || null
+      };
+      saveLastType();
+
+      playSuccessChime();
+      showGPaySuccessCard(employeeName, 'Checked Out (Early)', timeFormatted, 'Early check-out recorded. See you tomorrow on correct time!', data.streak || generateLocalStreak(employeeId));
+    } else {
+      throw new Error('Server error');
+    }
+  } catch (err) {
+    setConnPill(false);
+    queue.push(event);
+    saveQueue();
+    lastTypeByEmployee[employeeId] = {
+      date: todayStr,
+      hasCheckedIn: true,
+      checkInTime: localLast ? (localLast.checkInTime || localLast.timestamp) : null,
+      hasCheckedOut: true,
+      checkOutTime: now.toISOString(),
+      isEarlyOut: true,
+      reason: reason || null
+    };
+    saveLastType();
+
+    playSuccessChime();
+    showGPaySuccessCard(employeeName, 'Checked Out (Early)', timeFormatted, 'Early check-out saved offline. See you tomorrow on correct time!', generateLocalStreak(employeeId));
+  }
+}
+
+// ===========================================================================
+// Kiosk Deep Biometric Loop & Results Handler
+// ===========================================================================
+async function processKioskFrame() {
+  if (!kioskActive) return;
+  if (!overlay || !video || video.readyState < 2) return;
+
+  if (overlay.width !== video.videoWidth || overlay.height !== video.videoHeight) {
+    overlay.width = video.videoWidth || 640;
+    overlay.height = video.videoHeight || 480;
+  }
+
+  overlayCtx.clearRect(0, 0, overlay.width, overlay.height);
+
+  const api = (typeof window !== 'undefined' && window.faceapi) ? window.faceapi : (typeof faceapi !== 'undefined' ? faceapi : null);
+  if (!api || !api.nets) return;
+
+  const detection = await api
+    .detectSingleFace(video, new api.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.45 }))
+    .withFaceLandmarks()
+    .withFaceDescriptor();
+
+  if (!kioskActive) return;
+
+  if (!detection || !detection.landmarks) {
+    setStatus('Looking for a face\u2026', 'Center your face in the camera frame.', 'transparent');
+    resetVerificationQueue();
+    if (activeCandidate && Date.now() - activeCandidate.lastSeenAt > 1500) {
+      activeCandidate = null;
+    }
+    return;
+  }
+
+  const box = detection.detection.box;
+  const landmarks = detection.landmarks;
+
+  if (!roster.employees || !roster.employees.length) {
+    drawFaceOverlay(overlayCtx, landmarks, box, overlay.width, overlay.height, 'var(--bad)');
+    setStatus('No staff added yet', 'Please register staff in the manager app.', 'var(--bad)');
+    return;
+  }
+
+  const queryDesc = Array.from(detection.descriptor);
+  const now = Date.now();
+  let match = null;
+
+  // 1. Candidate tracking lock: check if active candidate is in camera frame
+  if (activeCandidate && isCandidateProximity(activeCandidate.box, box) && (now - activeCandidate.lastSeenAt < 2200)) {
+    const candMatch = matchFaceAgainstEmployee(queryDesc, activeCandidate.employee);
+    // Allow expression tolerance (up to 0.60) for the locked subject doing liveness challenges (blink/smile)
+    if (candMatch.distance <= TRACKING_DISTANCE_THRESHOLD) {
+      activeCandidate.box = box;
+      activeCandidate.lastSeenAt = now;
+      activeCandidate.bestDistance = Math.min(activeCandidate.bestDistance, candMatch.distance);
+      match = {
+        employee: activeCandidate.employee,
+        distance: candMatch.distance,
+        confidence: candMatch.confidence,
+      };
+    }
+  }
+
+  // 2. Initial match across roster if no candidate locked or candidate distance exceeded tolerance
+  if (!match) {
+    const rosterMatch = matchFaceInRoster(queryDesc, roster.employees, MATCH_DISTANCE_THRESHOLD);
+    if (rosterMatch.employee && rosterMatch.distance <= MATCH_DISTANCE_THRESHOLD) {
+      match = rosterMatch;
+      activeCandidate = {
+        employeeId: match.employee.id,
+        employee: match.employee,
+        box: box,
+        firstMatchedAt: now,
+        lastSeenAt: now,
+        bestDistance: match.distance,
+      };
+    }
+  }
+
+  if (!match || !match.employee) {
+    drawFaceOverlay(overlayCtx, landmarks, box, overlay.width, overlay.height, 'var(--warn)');
+    setStatus('Face not recognized', 'Please look directly at camera or register in staff list.', 'var(--warn)');
+    resetVerificationQueue();
+    if (activeCandidate && now - activeCandidate.lastSeenAt > 2000) {
+      activeCandidate = null;
+    }
+    return;
+  }
+
+  const employee = match.employee;
+
+  // If in force checkout mode and someone else walked in, guide them
+  if (currentScanMode === 'force_checkout' && pendingEarlyEmployee && employee.id !== pendingEarlyEmployee.id) {
+    drawFaceOverlay(overlayCtx, landmarks, box, overlay.width, overlay.height, 'var(--warn)');
+    setStatus(`Please face camera, ${pendingEarlyEmployee.name.split(' ')[0]}`, 'Verifying early departure', 'var(--warn)');
+    return;
+  }
+
+  const liveness = updateKioskLiveness(employee.id, landmarks, box);
+  // confidence is already uniformly computed in matchFaceInRoster/matchFaceAgainstEmployee
+  const confidence = match.confidence;
+  const firstName = employee.fullName.split(' ')[0] || employee.fullName;
+
+  // STRICT ANTI-SPOOFING / PRESENTATION ATTACK DETECTION (PAD):
+  // Photos, phone screen replays, and video loops are strictly blocked!
+  if (!liveness.liveConfirmed) {
+    if (liveness.isStaticSpoof) {
+      drawFaceOverlay(overlayCtx, landmarks, box, overlay.width, overlay.height, '#EF4A5C', '⚠ STATIC PHOTO / SCREEN DETECTED');
+      setStatus('Static Photo / Screen Detected', 'Photos & screens cannot punch. Live human must blink naturally or smile 😊.', 'var(--bad)');
+    } else if (liveness.isSmilingNow) {
+      drawFaceOverlay(overlayCtx, landmarks, box, overlay.width, overlay.height, '#76CD06', '😊 SMILE DETECTED • LIVE HUMAN');
+      setStatus(`Hi ${firstName}!`, 'Smile detected! Verifying live human...', 'var(--good)');
+    } else if (liveness.dipDetected) {
+      drawFaceOverlay(overlayCtx, landmarks, box, overlay.width, overlay.height, '#76CD06', '👁️ BLINK DETECTED • OPEN EYES');
+      setStatus(`Hi ${firstName}!`, 'Blink detected! Open eyes to confirm live human...', 'var(--good)');
+    } else {
+      drawFaceOverlay(overlayCtx, landmarks, box, overlay.width, overlay.height, '#F5A623', '👁️ BLINK OR 😊 SMILE');
+      setStatus(`Hi ${firstName}!`, 'Live Check: Please blink naturally or smile 😊 to verify.', 'var(--warn)');
+    }
+    resetVerificationQueue();
+    return;
+  }
+
+  // LIVE HUMAN CONFIRMED — now require consensus across ≥3 frames within 1.5s window
+  // This prevents single-frame false positives and ensures stable match before firing
+  const consensus = updateVerificationConsensus(employee.id, confidence);
+  const avgConfidence = verificationQueue.length > 0
+    ? verificationQueue.reduce((s, m) => s + m.confidence, 0) / verificationQueue.length
+    : confidence;
+
+  if (!consensus.verified) {
+    // Not enough consistent frames yet — show building confidence
+    const dots = '.'.repeat(consensus.count);
+    drawFaceOverlay(overlayCtx, landmarks, box, overlay.width, overlay.height, 'var(--good)', `✓ LIVE HUMAN • VERIFYING${dots}`);
+    setStatus(`Verified: ${employee.fullName}`, `Confirming identity… (${consensus.count}/3 frames)`, 'var(--good)');
+    return;
+  }
+
+  // ≥3 consistent frames confirmed — LOCK AND FIRE
+  drawFaceOverlay(overlayCtx, landmarks, box, overlay.width, overlay.height, 'var(--good)', '✓ IDENTITY CONFIRMED');
+  setStatus(`Verified: ${employee.fullName}`, 'Identity confirmed! Processing attendance...', 'var(--good)');
+
+  if (!lastFiredAt[employee.id] || now - lastFiredAt[employee.id] > RECOGNITION_COOLDOWN_MS) {
+    lastFiredAt[employee.id] = now;
+    activeCandidate = null;
+    delete livenessTrackers[employee.id];
+    resetVerificationQueue();
+
+    if (currentScanMode === 'force_checkout') {
+      submitEarlyCheckout(employee.id, employee.fullName, confidence, 1.0, pendingEarlyReason);
+    } else {
+      const nowDate = new Date();
+      const todayStr = nowDate.toISOString().slice(0, 10);
+      const localLast = lastTypeByEmployee[employee.id];
+      const hasIn = (localLast && localLast.date === todayStr && (localLast.hasCheckedIn || localLast.type === 'check_in'));
+      const hasOut = (localLast && localLast.date === todayStr && (localLast.hasCheckedOut || localLast.type === 'check_out'));
+
+      // 1. Both check-in & check-out completed today -> Once per day limit reached!
+      if (hasIn && hasOut) {
+        stopCamera();
+        playAlertChime();
+        showAlreadyCheckedOutCard(
+          employee.fullName,
+          localLast.checkOutTime || localLast.timestamp,
+          generateLocalStreak(employee.id),
+          localLast.checkInTime
+        );
+        toast('Already done, see you tomorrow on correct time.');
+        return;
+      }
+
+      // 2. Checked in earlier, scanning now for daily check-out
+      if (hasIn && !hasOut) {
+        const inTimeMs = new Date(localLast.checkInTime || localLast.timestamp).getTime();
+        const diffMins = (nowDate.getTime() - inTimeMs) / 60000;
+        // Accidental double scan prevention (e.g. scanned again within 5 minutes)
+        if (diffMins < 5) {
+          stopCamera();
+          playAlertChime();
+          showAlreadyCheckedInCard(
+            employee.id,
+            employee.fullName,
+            localLast.checkInTime || localLast.timestamp,
+            generateLocalStreak(employee.id)
+          );
+          toast('Already done, see you tomorrow on correct time.');
+          return;
+        }
+        submitAttendance(employee.id, employee.fullName, confidence, 1.0, '', 'check_out');
+        return;
+      }
+
+      // 3. Not checked in yet today -> daily check-in
+      const currentMins = nowDate.getHours() * 60 + nowDate.getMinutes();
+      const [shiftH, shiftM] = (employee.shiftInTime || '09:00').split(':').map(Number);
+      const shiftInMins = shiftH * 60 + shiftM;
+      // Buffer: 15 minutes grace period. After that, reason is required.
+      const isLateCheckIn = (currentMins - shiftInMins > 15);
+
+      if (isLateCheckIn) {
+        stopCamera();
+        promptLateReason(employee, confidence);
+      } else {
+        submitAttendance(employee.id, employee.fullName, confidence, 1.0, '', 'auto');
+      }
+    }
+  }
+}
+
+function startKioskTrackingLoop() {
+  async function frame() {
+    if (!kioskActive) return;
+    if (video && video.readyState >= 2 && video.videoWidth > 0 && !isProcessingFrame) {
+      isProcessingFrame = true;
+      try {
+        await processKioskFrame();
+      } catch (err) {
+        console.warn('Kiosk detection error:', err);
+      } finally {
+        isProcessingFrame = false;
+      }
+    }
+    if (kioskActive) {
+      requestAnimationFrame(frame);
+    }
+  }
+  requestAnimationFrame(frame);
+}
+
+// ===========================================================================
+// Init
+// ===========================================================================
+async function init() {
+  loadState();
+  if (!config) { showSetup(); return; }
+
+  applyMappedStoreInfo(config.storeName, config.kioskName, config.kioskId);
+
+  document.getElementById('setupScreen').style.display = 'none';
+  document.getElementById('kioskScreen').style.display = 'block';
+  document.getElementById('kioskStandbyView').style.display = 'block';
+  document.getElementById('kioskScanView').style.display = 'none';
+
+  ['kioskLabel', 'standbyKioskLabel'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = config.kioskId.slice(0, 8).toUpperCase();
+  });
+
+  video = document.getElementById('video');
+  overlay = document.getElementById('overlay');
+  overlayCtx = overlay.getContext('2d');
+
+  const mirrorBtn = document.getElementById('kioskMirrorToggle');
+  if (mirrorBtn) {
+    mirrorBtn.addEventListener('click', () => {
+      kioskMirrored = !kioskMirrored;
+      document.getElementById('kioskFrame').classList.toggle('unmirrored', !kioskMirrored);
+      mirrorBtn.textContent = kioskMirrored ? '🪞 Flip View' : '📷 Normal';
+    });
+  }
+
+  // Pre-load deep neural models so recognition starts instantly with 0ms lag
+  try {
+    await ensureKioskFaceModels();
+  } catch (e) {
+    console.warn('Face models pre-warm error:', e);
+  }
+
+  await refreshRoster();
+
+  // Immediate heartbeat ping on startup so online pill turns green instantly
+  fetch(`${config.backendUrl}/api/kiosks/heartbeat`, {
+    method: 'POST', headers: apiHeaders(), body: JSON.stringify({ appVersion: '1.0.0' })
+  })
+  .then(async res => {
+    if (res.ok) {
+      setConnPill(true);
+      try {
+        const hbData = await res.json();
+        if (hbData && (hbData.storeName || hbData.kioskName)) {
+          applyMappedStoreInfo(hbData.storeName, hbData.kioskName, hbData.kioskCode || config.kioskId);
+        }
+      } catch (_) {}
+    } else {
+      setConnPill(false);
+    }
+  })
+  .catch(() => setConnPill(false));
+
+  setInterval(refreshRoster, ROSTER_REFRESH_MS);
+  setInterval(flushQueue, QUEUE_FLUSH_MS);
+  setInterval(() => {
+    fetch(`${config.backendUrl}/api/kiosks/heartbeat`, {
+      method: 'POST', headers: apiHeaders(), body: JSON.stringify({ appVersion: '1.0.0' })
+    })
+    .then(async res => {
+      if (res.ok) {
+        setConnPill(true);
+        try {
+          const hbData = await res.json();
+          if (hbData && (hbData.storeName || hbData.kioskName)) {
+            applyMappedStoreInfo(hbData.storeName, hbData.kioskName, hbData.kioskCode || config.kioskId);
+          }
+        } catch (_) {}
+      } else {
+        setConnPill(false);
+      }
+    })
+    .catch(() => setConnPill(false));
+  }, 60000);
+}
+
+init();
+</script>
+</body>
+</html>

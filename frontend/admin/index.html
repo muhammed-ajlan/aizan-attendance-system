@@ -1,0 +1,2769 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<title>AIZAN Attendance Log | Aizan Chocolate Factory &amp; Cafe</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<!-- Deep Learning Face Biometrics (dlib / face_recognition ResNet-34) -->
+<script src="../vendor/face-api.js"></script>
+<style>
+:root{
+  --bg:#080A08; /* Deep black */
+  --surface:#121713; /* Dark card surface */
+  --surface-2:#1A221B; /* Elevated input/card surface */
+  --surface-3:#243026; /* Hover / highlight surface */
+  --border:#243126; /* Subtle sage border */
+  --text:#F2F6F1; /* Crisp white */
+  --text-dim:#8E9E8F; /* Soft silver-sage */
+  --accent:#76CD06; /* Signature AIZAN Light Green */
+  --accent-hover:#87E50A;
+  --accent-dim:#355B04;
+  --accent-glow:rgba(118, 205, 6, 0.28);
+  --good:#76CD06;
+  --warn:#F5A623;
+  --bad:#EF4A5C;
+  --radius:16px;
+  --bottom-bar-height:64px;
+}
+*{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+html,body{
+  margin:0; padding:0; height:100%; background:#000000; color:var(--text);
+  font-family:'Plus Jakarta Sans',-apple-system,BlinkMacSystemFont,system-ui,sans-serif;
+  overflow-x:hidden;
+}
+.mono{ font-family:'IBM Plex Mono',monospace; }
+a{ color: var(--accent); text-decoration:none; }
+button{ font-family:inherit; cursor:pointer; border:none; border-radius:12px; }
+
+/* Phone Frame Shell (iPhone / Android mobile centered on desktop, 100% on phones) */
+.app-container{
+  width:100%; max-width:480px; min-height:100vh; margin:0 auto; background:var(--bg);
+  display:flex; flex-direction:column; position:relative;
+  box-shadow: 0 0 50px rgba(0,0,0,0.8);
+}
+@media (min-width: 481px) {
+  body{ padding: 16px 0; background: #030403; }
+  .app-container{
+    border-radius: 28px; border: 1px solid var(--border); overflow: hidden;
+    min-height: calc(100vh - 32px);
+  }
+}
+
+/* App Header (iOS Navigation Bar style) */
+.app-header{
+  position:sticky; top:0; z-index:40; background:rgba(18,23,19,0.92);
+  backdrop-filter:blur(16px); -webkit-backdrop-filter:blur(16px);
+  border-bottom:1px solid var(--border);
+  padding: max(12px, env(safe-area-inset-top)) 16px 12px;
+  display:flex; align-items:center; justify-content:space-between;
+}
+.header-brand{ display:flex; align-items:center; gap:10px; }
+.header-logo{
+  height:34px; width:34px; border-radius:8px; background:#fff; padding:2px;
+  box-shadow:0 2px 8px rgba(0,0,0,0.4); object-fit:contain;
+}
+.header-title{ font-size:1rem; font-weight:800; line-height:1.2; letter-spacing:-0.01em; }
+.header-title span{ color:var(--accent); }
+.header-sub{ font-size:0.68rem; color:var(--text-dim); font-weight:500; }
+.header-actions{ display:flex; align-items:center; gap:8px; }
+.icon-btn{
+  background:var(--surface-2); color:var(--text); border:1px solid var(--border);
+  width:38px; height:38px; border-radius:12px; display:flex; align-items:center; justify-content:center;
+  font-size:1rem; position:relative; transition:all 0.15s ease;
+}
+.icon-btn:hover{ background:var(--surface-3); }
+.icon-badge{
+  position:absolute; top:-4px; right:-4px; background:var(--bad); color:#fff;
+  font-size:0.65rem; font-weight:700; padding:1px 5px; border-radius:10px;
+  min-width:16px; text-align:center; box-shadow:0 0 6px rgba(0,0,0,0.6);
+}
+
+/* Main Content Area */
+.app-body{
+  flex:1; padding:16px 16px max(80px, calc(72px + env(safe-area-inset-bottom)));
+  overflow-y:auto; -webkit-overflow-scrolling:touch;
+}
+
+/* Bottom Tab Bar (iOS / Material 3 Mobile Bar) */
+.bottom-nav{
+  position:fixed; bottom:0; left:50%; transform:translateX(-50%);
+  width:100%; max-width:480px; z-index:40;
+  background:rgba(18,23,19,0.95); backdrop-filter:blur(20px); -webkit-backdrop-filter:blur(20px);
+  border-top:1px solid var(--border);
+  display:flex; justify-content:space-around; align-items:center;
+  padding: 6px 8px max(6px, env(safe-area-inset-bottom));
+}
+.nav-tab{
+  flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center;
+  padding:6px 0; color:var(--text-dim); cursor:pointer; transition:all 0.15s ease;
+  position:relative;
+}
+.nav-icon{ font-size:1.25rem; margin-bottom:2px; transition:transform 0.15s ease; }
+.nav-label{ font-size:0.7rem; font-weight:600; letter-spacing:0.01em; }
+.nav-tab.active{ color:var(--accent); }
+.nav-tab.active .nav-icon{ transform:scale(1.1); }
+.nav-badge{
+  position:absolute; top:2px; right:calc(50% - 16px); background:var(--bad); color:#fff;
+  font-size:0.62rem; font-weight:700; padding:1px 5px; border-radius:8px; min-width:14px; text-align:center;
+}
+
+/* Mobile Views */
+.mobile-view{ display:none; animation:fadeIn 0.2s ease-out; }
+.mobile-view.active{ display:block; }
+@keyframes fadeIn{ from{opacity:0; transform:translateY(4px);} to{opacity:1; transform:translateY(0);} }
+
+/* Reusable UI Components */
+.card{
+  background:var(--surface); border:1px solid var(--border); border-radius:var(--radius);
+  padding:16px; margin-bottom:14px; box-shadow:0 4px 16px rgba(0,0,0,0.3);
+}
+.card-header{ display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; }
+.card-title{ font-size:0.95rem; font-weight:700; margin:0; }
+.card-sub{ font-size:0.75rem; color:var(--text-dim); margin-top:2px; }
+
+.btn{
+  padding:10px 16px; font-size:0.88rem; font-weight:700; border-radius:12px;
+  display:inline-flex; align-items:center; justify-content:center; gap:6px;
+  transition:all 0.15s ease;
+}
+.btn-primary{
+  background:var(--accent); color:#080A08; box-shadow:0 2px 10px var(--accent-glow);
+}
+.btn-primary:hover{ background:var(--accent-hover); box-shadow:0 4px 16px var(--accent-glow); }
+.btn-ghost{ background:var(--surface-2); color:var(--text); border:1px solid var(--border); }
+.btn-ghost:hover{ background:var(--surface-3); }
+.btn-danger{ background:rgba(239,74,92,0.15); color:var(--bad); border:1px solid rgba(239,74,92,0.3); }
+
+input, select{
+  width:100%; padding:11px 13px; background:var(--surface-2); border:1px solid var(--border);
+  border-radius:10px; color:var(--text); font-size:0.9rem; font-family:inherit;
+}
+input:focus, select:focus{ outline:2px solid var(--accent); outline-offset:1px; }
+
+.badge{
+  display:inline-flex; align-items:center; gap:4px; padding:3px 9px;
+  border-radius:20px; font-size:0.72rem; font-weight:700;
+}
+.badge.good{ background:rgba(118,205,6,0.15); color:var(--accent); border:1px solid rgba(118,205,6,0.3); }
+.badge.warn{ background:rgba(245,166,35,0.15); color:var(--warn); border:1px solid rgba(245,166,35,0.3); }
+.badge.bad{ background:rgba(239,74,92,0.15); color:var(--bad); border:1px solid rgba(239,74,92,0.3); }
+.badge.dim{ background:rgba(142,157,143,0.15); color:var(--text-dim); border:1px solid var(--border); }
+
+/* Overview Grid */
+.stat-grid{ display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:14px; }
+.stat-box{
+  background:var(--surface); border:1px solid var(--border); border-radius:14px;
+  padding:14px; text-align:left;
+}
+.stat-box-num{ font-size:1.6rem; font-weight:800; color:var(--accent); font-family:'IBM Plex Mono',monospace; }
+.stat-box-label{ font-size:0.75rem; color:var(--text-dim); margin-top:2px; font-weight:600; }
+
+/* Attendance Month & Filter Bar */
+.month-selector-bar{
+  display:flex; align-items:center; justify-content:space-between;
+  background:var(--surface); border:1px solid var(--border); border-radius:14px;
+  padding:8px 12px; margin-bottom:14px;
+}
+.month-label-btn{
+  background:none; color:var(--text); font-size:0.95rem; font-weight:700; padding:6px;
+  display:flex; align-items:center; gap:6px;
+}
+.month-arrow-btn{
+  background:var(--surface-2); color:var(--text); width:32px; height:32px;
+  border-radius:8px; display:flex; align-items:center; justify-content:center;
+  font-size:1rem; border:1px solid var(--border);
+}
+
+/* Staff Attendance Card (Visual Graph Bar) */
+.emp-attendance-card{
+  background:var(--surface); border:1px solid var(--border); border-radius:16px;
+  padding:14px; margin-bottom:12px; transition:border-color 0.15s ease;
+}
+.emp-attendance-card:hover{ border-color:rgba(118,205,6,0.4); }
+.emp-card-top{ display:flex; align-items:center; gap:12px; margin-bottom:10px; }
+.emp-avatar{
+  width:40px; height:40px; border-radius:12px; background:var(--surface-2);
+  border:1px solid var(--border); color:var(--accent); font-weight:800; font-size:0.95rem;
+  display:flex; align-items:center; justify-content:center; flex-shrink:0;
+}
+.emp-meta{ flex:1; min-width:0; }
+.emp-name{ font-size:0.92rem; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.emp-role{ font-size:0.74rem; color:var(--text-dim); }
+.emp-days-badge{
+  font-size:0.9rem; font-weight:800; color:var(--accent); font-family:'IBM Plex Mono',monospace;
+  text-align:right; white-space:nowrap;
+}
+.emp-days-sub{ font-size:0.68rem; color:var(--text-dim); }
+
+/* Progress Bar Graph */
+.progress-bar-wrap{
+  background:var(--surface-2); height:10px; border-radius:10px; overflow:hidden;
+  margin:8px 0 10px; border:1px solid rgba(255,255,255,0.04);
+}
+.progress-bar-fill{
+  height:100%; background:linear-gradient(90deg, #5DA803, #76CD06);
+  border-radius:10px; transition:width 0.5s ease-out;
+}
+.emp-stats-pills{ display:flex; gap:6px; flex-wrap:wrap; font-size:0.72rem; }
+
+/* Filter Pill Chips */
+.filter-chips{ display:flex; gap:8px; margin-bottom:12px; overflow-x:auto; padding-bottom:4px; }
+.filter-chip{
+  padding:6px 12px; background:var(--surface); border:1px solid var(--border);
+  border-radius:20px; font-size:0.78rem; font-weight:600; color:var(--text-dim);
+  cursor:pointer; white-space:nowrap;
+}
+.filter-chip.active{ background:var(--accent); color:#080A08; border-color:var(--accent); }
+
+/* Staff Member Card */
+.staff-card{
+  background:var(--surface); border:1px solid var(--border); border-radius:16px;
+  padding:14px; margin-bottom:12px;
+}
+.staff-card-actions{
+  display:flex; gap:8px; margin-top:12px; padding-top:10px; border-top:1px solid rgba(255,255,255,0.05);
+}
+
+/* Modals & Sheets */
+.modal-backdrop{
+  display:none; position:fixed; inset:0; background:rgba(0,0,0,0.75);
+  backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px);
+  z-index:60; align-items:flex-end; justify-content:center;
+}
+@media (min-width: 481px) {
+  .modal-backdrop{ align-items:center; }
+}
+.modal-backdrop.show{ display:flex; }
+.modal-sheet{
+  width:100%; max-width:480px; background:var(--surface); border:1px solid var(--border);
+  border-radius:24px 24px 0 0; padding:20px; max-height:90vh; overflow-y:auto;
+  box-shadow:0 -8px 40px rgba(0,0,0,0.7); animation:slideUp 0.25s ease-out;
+}
+@media (min-width: 481px) {
+  .modal-sheet{ border-radius:24px; }
+}
+@keyframes slideUp{ from{transform:translateY(100%);} to{transform:translateY(0);} }
+
+/* Face Capture Video */
+.face-cam-wrap{
+  position:relative; width:100%; aspect-ratio:3/4; background:#000; border-radius:18px;
+  overflow:hidden; margin-bottom:12px; border:1px solid var(--border); box-shadow:0 8px 30px rgba(0,0,0,0.6);
+}
+.face-cam-wrap video, .face-cam-wrap canvas{
+  position:absolute; top:0; left:0; width:100%; height:100%; object-fit:cover;
+  transform:scaleX(-1);
+}
+
+/* Lenskart Style Alignment Overlay */
+.lenskart-overlay{
+  position:absolute; inset:0; pointer-events:none; z-index:10;
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+}
+.lenskart-box{
+  width:64%; height:72%; position:relative; border-radius:24px;
+  border:2px dashed rgba(255,255,255,0.28);
+  box-shadow:0 0 0 9999px rgba(0,0,0,0.52);
+  transition:all 0.25s ease;
+}
+.lenskart-box.aligned{
+  border:2px solid var(--accent);
+  box-shadow:0 0 0 9999px rgba(0,0,0,0.52), 0 0 24px var(--accent-glow);
+}
+.lenskart-box.misaligned{
+  border:2px solid var(--warn);
+  box-shadow:0 0 0 9999px rgba(0,0,0,0.52), 0 0 16px rgba(245,166,35,0.3);
+}
+.lenskart-corner{
+  position:absolute; width:22px; height:22px;
+}
+.lenskart-corner.tl{ top:-2px; left:-2px; border-top:4px solid #F5A623; border-left:4px solid #F5A623; border-top-left-radius:22px; }
+.lenskart-corner.tr{ top:-2px; right:-2px; border-top:4px solid #F5A623; border-right:4px solid #F5A623; border-top-right-radius:22px; }
+.lenskart-corner.bl{ bottom:-2px; left:-2px; border-bottom:4px solid #F5A623; border-left:4px solid #F5A623; border-bottom-left-radius:22px; }
+.lenskart-corner.br{ bottom:-2px; right:-2px; border-bottom:4px solid #F5A623; border-right:4px solid #F5A623; border-bottom-right-radius:22px; }
+
+.lenskart-box.aligned .lenskart-corner{ border-color:var(--accent) !important; }
+.lenskart-box.misaligned .lenskart-corner{ border-color:var(--warn) !important; }
+
+.lenskart-eyeline{
+  position:absolute; top:38%; left:8%; right:8%; height:1px;
+  border-top:1px dashed rgba(255,255,255,0.4); display:flex; align-items:center; justify-content:center;
+}
+.lenskart-eyeline span{
+  font-size:0.62rem; color:rgba(255,255,255,0.75); background:rgba(0,0,0,0.65);
+  padding:1px 7px; border-radius:6px; transform:translateY(-50%); font-weight:700; letter-spacing:0.04em;
+}
+.lenskart-crosshair{
+  position:absolute; top:50%; left:50%; width:14px; height:14px;
+  transform:translate(-50%,-50%); opacity:0.35;
+}
+.lenskart-crosshair::before{ content:''; position:absolute; top:6px; left:0; width:14px; height:2px; background:#fff; }
+.lenskart-crosshair::after{ content:''; position:absolute; top:0; left:6px; width:2px; height:14px; background:#fff; }
+
+.lenskart-progress-bar-wrap{
+  position:absolute; bottom:10px; left:16px; right:16px; height:6px;
+  background:rgba(0,0,0,0.65); border-radius:6px; overflow:hidden;
+  border:1px solid rgba(255,255,255,0.15);
+}
+.lenskart-progress-fill{
+  height:100%; width:0%; background:linear-gradient(90deg, #5DA803, #76CD06);
+  transition:width 0.08s linear;
+}
+.lenskart-guidance-pill{
+  margin-top:12px; padding:6px 14px; border-radius:20px; font-size:0.75rem; font-weight:700;
+  background:rgba(18,23,19,0.92); backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px);
+  border:1px solid var(--border); color:#fff; text-align:center;
+  box-shadow:0 4px 14px rgba(0,0,0,0.5); transition:all 0.2s ease;
+}
+
+.enroll-duplicate-alert{
+  background:rgba(239,74,92,0.15); border:1px solid var(--bad); color:#FF6B7A;
+  border-radius:12px; padding:10px 12px; font-size:0.82rem; font-weight:600;
+  margin-bottom:12px; line-height:1.35; display:flex; align-items:center; gap:8px;
+}
+
+.sample-thumb{
+  width:52px; height:52px; border-radius:10px; overflow:hidden; border:2px solid var(--accent);
+  background:var(--surface-2); position:relative; flex-shrink:0;
+}
+.sample-thumb img{ width:100%; height:100%; object-fit:cover; }
+
+/* Toast */
+.toast{
+  position:fixed; left:50%; top:20px; transform:translateX(-50%);
+  background:var(--surface-2); border:1px solid var(--accent); color:var(--text);
+  padding:10px 18px; border-radius:30px; font-size:0.85rem; font-weight:600; opacity:0;
+  transition:all 0.25s ease; z-index:100; max-width:90%; text-align:center;
+  box-shadow:0 8px 30px rgba(0,0,0,0.7); pointer-events:none;
+}
+.toast.show{ opacity:1; transform:translateX(-50%) translateY(8px); }
+
+/* Login */
+#loginScreen{
+  display:flex; align-items:center; justify-content:center; min-height:100vh;
+  padding:20px; background:#050605;
+}
+.login-box{
+  width:100%; max-width:380px; background:var(--surface); border:1px solid var(--border);
+  border-radius:24px; padding:28px 22px; text-align:center;
+  box-shadow:0 14px 40px rgba(0,0,0,0.6);
+}
+
+/* Structured Shift Alert Cards */
+.alert-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: 16px;
+  margin-bottom: 14px;
+  box-shadow: 0 4px 20px rgba(0,0,0,0.35);
+  position: relative;
+  transition: all 0.2s ease;
+}
+.alert-card.unread {
+  border-left: 4px solid #F5A623;
+  background: linear-gradient(135deg, rgba(245, 166, 35, 0.05) 0%, rgba(18, 24, 16, 0.95) 100%);
+}
+.alert-card.read {
+  border-left: 4px solid var(--border);
+  opacity: 0.8;
+}
+.alert-card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+}
+.alert-avatar {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #1E281A 0%, #10160E 100%);
+  border: 1px solid rgba(118, 205, 6, 0.35);
+  color: var(--accent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  font-size: 0.85rem;
+}
+.alert-staff-name {
+  font-size: 0.96rem;
+  font-weight: 800;
+  color: #fff;
+}
+.alert-staff-id {
+  font-size: 0.72rem;
+  color: var(--text-dim);
+  margin-top: 1px;
+}
+.alert-type-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 20px;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+.alert-type-pill.late {
+  background: rgba(245, 166, 35, 0.15);
+  border: 1px solid rgba(245, 166, 35, 0.4);
+  color: #F5A623;
+}
+.alert-type-pill.early {
+  background: rgba(239, 68, 68, 0.15);
+  border: 1px solid rgba(239, 68, 68, 0.4);
+  color: #EF4444;
+}
+.alert-grid-3 {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 8px;
+  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 12px;
+  padding: 10px 8px;
+  margin-bottom: 12px;
+}
+.alert-stat-tile {
+  text-align: center;
+}
+.alert-stat-label {
+  font-size: 0.62rem;
+  font-weight: 700;
+  color: var(--text-dim);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  margin-bottom: 3px;
+}
+.alert-stat-value {
+  font-size: 0.88rem;
+  font-weight: 800;
+  color: var(--text);
+}
+.alert-stat-value.text-amber { color: #F5A623; }
+.alert-stat-value.text-orange { color: #FB923C; }
+.alert-reason-panel {
+  background: rgba(245, 166, 35, 0.08);
+  border: 1px solid rgba(245, 166, 35, 0.25);
+  border-radius: 10px;
+  padding: 10px 12px;
+  margin-bottom: 12px;
+}
+.alert-reason-heading {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: #F5A623;
+  letter-spacing: 0.04em;
+  margin-bottom: 4px;
+}
+.alert-reason-text {
+  font-size: 0.82rem;
+  color: #FEF08A;
+  font-style: italic;
+  line-height: 1.35;
+}
+.alert-card-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-top: 1px solid rgba(255, 255, 255, 0.05);
+  padding-top: 10px;
+}
+</style>
+</head>
+<body>
+
+<!-- ===================== LOGIN SCREEN ===================== -->
+<div id="loginScreen">
+  <div class="login-box">
+    <img src="logo.png" alt="Aizan Chocolate Factory & Cafe" style="max-height:85px; border-radius:10px; background:#fff; padding:6px; margin:0 auto 16px; box-shadow:0 4px 18px rgba(0,0,0,0.5); display:block;">
+    <h1 style="font-size:1.35rem; font-weight:800; margin:0 0 4px; color:#fff;">AIZAN <span style="color:var(--accent);">Attendance</span></h1>
+    <p style="font-size:0.82rem; color:var(--text-dim); margin:0 0 20px;">Aizan Chocolate Factory &amp; Cafe &bull; Manager Portal</p>
+    
+    <div style="margin-bottom:14px; text-align:left;">
+      <label style="font-size:0.75rem; color:var(--text-dim); display:block; margin-bottom:5px; font-weight:600;">Admin Email</label>
+      <input id="loginEmail" placeholder="admin@example.com" autocomplete="username">
+    </div>
+    <div style="margin-bottom:18px; text-align:left;">
+      <label style="font-size:0.75rem; color:var(--text-dim); display:block; margin-bottom:4px;">Password</label>
+      <input id="loginPassword" type="password" autocomplete="current-password">
+    </div>
+    <button class="btn btn-primary" id="loginBtn" style="width:100%; padding:13px; font-size:0.95rem;">Sign In</button>
+    <div id="loginError" style="color:var(--bad); font-size:0.8rem; margin-top:10px; min-height:1.2em;"></div>
+  </div>
+</div>
+
+<!-- ===================== MOBILE APP CONTAINER ===================== -->
+<div id="appScreen" class="app-container" style="display:none;">
+
+  <!-- App Header -->
+  <header class="app-header">
+    <div class="header-brand">
+      <img src="logo.png" alt="AIZAN Logo" class="header-logo">
+      <div>
+        <div class="header-title">AIZAN <span>Attendance</span></div>
+        <div class="header-sub">Aizan Chocolate Factory &amp; Cafe</div>
+      </div>
+    </div>
+    <div class="header-actions">
+      <button class="icon-btn" id="headerNotifBtn" title="Alerts">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>
+        <span class="icon-badge" id="headerNotifBadge" style="display:none;">0</span>
+      </button>
+      <button class="icon-btn" id="logoutBtn" title="Sign out">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- Shop Switcher Bar (Multiple Shops Support) -->
+  <div class="shop-bar" style="background:var(--surface); border-bottom:1px solid var(--border); padding:8px 16px; display:flex; align-items:center; justify-content:space-between; gap:10px;">
+    <div style="display:flex; align-items:center; gap:8px; flex:1; min-width:0;">
+      <span style="font-size:0.95rem; color:var(--accent);">🏬</span>
+      <select id="activeShopSelector" style="background:var(--surface-2); border:1px solid var(--border); color:#fff; font-size:0.84rem; font-weight:700; padding:6px 10px; border-radius:10px; flex:1; min-width:0; text-overflow:ellipsis;">
+        <option value="all">🏬 All Shops</option>
+      </select>
+    </div>
+    <button class="btn btn-ghost" id="openAddShopBtn" style="padding:6px 11px; font-size:0.75rem; white-space:nowrap; border-radius:10px; font-weight:700;" title="Add Shop / Branch">
+      + Shop
+    </button>
+  </div>
+
+  <!-- App Body Views -->
+  <main class="app-body">
+
+    <!-- TAB 1: OVERVIEW -->
+    <div class="mobile-view" id="view-overview">
+      <div class="stat-grid" id="overviewStatsGrid">
+        <div class="stat-box">
+          <div class="stat-box-num" id="statPresentToday">0 / 0</div>
+          <div class="stat-box-label">Present (Out of Staff)</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-box-num" id="statActiveStaff">0</div>
+          <div class="stat-box-label">Total Staff</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-box-num" id="statLateToday">0</div>
+          <div class="stat-box-label">Late / Alerts</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-box-num" id="statFaceEnrolled">0</div>
+          <div class="stat-box-label">Faces Enrolled</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">Quick Actions</div>
+            <div class="card-sub">Common everyday tasks</div>
+          </div>
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+          <button class="btn btn-primary" id="overviewAddStaffBtn" style="padding:11px 8px; font-size:0.82rem;">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="8.5" cy="7" r="4"></circle><line x1="20" y1="8" x2="20" y2="14"></line><line x1="23" y1="11" x2="17" y2="11"></line></svg>
+            <span>+ Add Staff</span>
+          </button>
+          <button class="btn btn-ghost" id="overviewManualPunchBtn" style="padding:11px 8px; font-size:0.82rem;">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+            <span>Manual Punch</span>
+          </button>
+          <button class="btn btn-ghost" id="overviewAddKioskBtn" style="padding:11px 8px; font-size:0.82rem;">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect><line x1="8" y1="21" x2="16" y2="21"></line><line x1="12" y1="17" x2="12" y2="21"></line></svg>
+            <span>+ Add Kiosk</span>
+          </button>
+          <button class="btn btn-ghost" id="overviewAddShopBtn" style="padding:11px 8px; font-size:0.82rem;">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>
+            <span>+ Add Shop</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Collapsible Terminal Passkeys Button -->
+      <div style="margin-bottom:14px;">
+        <button class="btn btn-ghost" id="toggleKiosksCollapseBtn" style="width:100%; padding:12px 14px; display:flex; justify-content:space-between; align-items:center; border-radius:14px; font-weight:700; font-size:0.86rem; background:var(--surface);">
+          <span style="display:flex; align-items:center; gap:8px;">
+            <span style="font-size:1.1rem;">🔑</span>
+            <span>Terminal Passkeys &amp; Setup</span>
+          </span>
+          <span id="kioskToggleStateText" style="font-size:0.75rem; color:var(--accent); display:flex; align-items:center; gap:4px;">
+            <span>Show Passkeys</span> ▾
+          </span>
+        </button>
+      </div>
+
+      <!-- Kiosk / Terminal Setup & Passkeys Card (Hidden by Default) -->
+      <div class="card" id="kioskConnectionCard" style="display:none; margin-bottom:14px;">
+        <div class="card-header">
+          <div>
+            <div class="card-title" style="display:flex; align-items:center; gap:6px;">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect><line x1="8" y1="21" x2="16" y2="21"></line><line x1="12" y1="17" x2="12" y2="21"></line></svg>
+              <span>Terminal Passkeys &amp; Login</span>
+            </div>
+            <div class="card-sub">Login credentials for attendance tablet kiosks</div>
+          </div>
+          <div style="display:flex; gap:6px;">
+            <button class="btn btn-primary" id="addKioskInCardBtn" style="font-size:0.75rem; padding:4px 9px;">+ Add Kiosk</button>
+            <button class="btn btn-ghost" id="refreshKiosksBtn" style="font-size:0.75rem; padding:4px 8px;">Refresh</button>
+          </div>
+        </div>
+        <div id="kioskCredentialsContainer">
+          <div style="font-size:0.78rem; color:var(--text-dim); text-align:center; padding:12px;">Loading terminal credentials&hellip;</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">Recent Activity</div>
+            <div class="card-sub">Today's punches</div>
+          </div>
+          <button class="btn btn-ghost" id="refreshRecentBtn" style="font-size:0.75rem; padding:4px 8px;">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right:3px;"><path d="M23 4v6h-6"></path><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path></svg>
+            <span>Refresh</span>
+          </button>
+        </div>
+        <div id="recentActivityList"></div>
+      </div>
+    </div>
+
+    <!-- TAB 2: ATTENDANCE (DEFAULT MONTHLY GRAPH & DATE FILTER) -->
+    <div class="mobile-view active" id="view-attendance">
+      <!-- Staff Member Filter Dropdown & Quick Manual Punch -->
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:5px;">
+        <label style="font-size:0.72rem; color:var(--text-dim); font-weight:700; letter-spacing:0.04em; text-transform:uppercase;">Staff Member Filter</label>
+        <button class="btn btn-ghost" id="attendanceManualPunchBtn" style="padding:4px 9px; font-size:0.75rem; border-radius:8px;">+ Manual Punch</button>
+      </div>
+      <div style="margin-bottom:12px;">
+        <select id="attendanceStaffFilter" style="width:100%; padding:10px 14px; background:var(--surface-2); border:1px solid var(--border); border-radius:12px; color:var(--text); font-size:0.88rem; font-weight:600; cursor:pointer;">
+          <option value="all">👥 All Staff Members</option>
+        </select>
+      </div>
+
+      <!-- Month & Date Selector Bar -->
+      <div class="month-selector-bar">
+        <button class="month-arrow-btn" id="prevMonthBtn" title="Previous Month">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>
+        </button>
+        <div style="display:flex; align-items:center; gap:6px;">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+          <span id="currentMonthText" style="font-size:0.95rem; font-weight:700;">September 2026</span>
+          <input type="month" id="monthPickerInput" style="display:none;">
+        </div>
+        <button class="month-arrow-btn" id="nextMonthBtn" title="Next Month">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
+        </button>
+      </div>
+
+      <!-- Mode Chips: Monthly Summary Graph vs Day Filter -->
+      <div class="filter-chips">
+        <div class="filter-chip active" id="chipMonthlyGraph" style="display:flex; align-items:center; gap:6px;">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg>
+          <span>Monthly Graph</span>
+        </div>
+        <div class="filter-chip" id="chipDayView" style="display:flex; align-items:center; gap:6px;">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+          <span>Day Log</span>
+        </div>
+        <div class="filter-chip" id="chipCustomDates" style="display:flex; align-items:center; gap:6px;">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+          <span>Date Filter</span>
+        </div>
+      </div>
+
+      <!-- Optional Date Filter Row (hidden unless Date Filter clicked) -->
+      <div id="customDateFilterBox" class="card" style="display:none; padding:12px; margin-bottom:12px;">
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px;">
+          <div><label style="font-size:0.7rem; color:var(--text-dim);">From</label><input type="date" id="filterFromDate"></div>
+          <div><label style="font-size:0.7rem; color:var(--text-dim);">To</label><input type="date" id="filterToDate"></div>
+        </div>
+        <button class="btn btn-primary" id="applyDateFilterBtn" style="width:100%; padding:8px; font-size:0.8rem;">Apply Filter</button>
+      </div>
+
+      <!-- Optional Single Day Picker (hidden unless Day Log clicked) -->
+      <div id="singleDayPickerBox" class="card" style="display:none; padding:12px; margin-bottom:12px;">
+        <div style="display:flex; align-items:center; gap:8px;">
+          <input type="date" id="singleDayInput" style="flex:1;">
+          <button class="btn btn-primary" id="applySingleDayBtn" style="padding:10px 14px; font-size:0.8rem;">View Day</button>
+        </div>
+      </div>
+
+      <!-- Monthly Summary Header Summary with Excel Export Controls -->
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; gap:8px;">
+        <span style="font-size:0.78rem; color:var(--text-dim); font-weight:700; letter-spacing:0.04em;" id="attendanceViewSubtitle">STAFF ATTENDANCE LOG</span>
+        <div style="display:flex; align-items:center; gap:6px;">
+          <button class="btn btn-ghost" id="exportExcelBtn" style="padding:5px 12px; font-size:0.78rem; font-weight:600; background:rgba(118,205,6,0.12); border:1px solid rgba(118,205,6,0.4); color:#A3E635; display:inline-flex; align-items:center; gap:5px; border-radius:10px;" title="Download attendance report as Excel spreadsheet">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="8" y1="13" x2="16" y2="13"></line><line x1="8" y1="17" x2="16" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
+            <span>Export Excel</span>
+          </button>
+          <button class="btn btn-ghost" id="exportCsvBtn" style="padding:5px 9px; font-size:0.75rem; border-radius:10px; color:var(--text-dim);" title="Download CSV">
+            <span>CSV</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Container where employee attendance graphs / cards are rendered -->
+      <div id="attendanceCardsContainer"></div>
+    </div>
+
+    <!-- TAB 3: STAFF (EMPLOYEES) -->
+    <div class="mobile-view" id="view-staff">
+      <div style="display:flex; gap:8px; margin-bottom:14px;">
+        <input id="staffSearchInput" placeholder="Search staff by name&hellip;" style="flex:1;">
+        <button class="btn btn-primary" id="addStaffBtn" style="white-space:nowrap; padding:10px 14px; display:flex; align-items:center; gap:6px;">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+          <span>Add Staff</span>
+        </button>
+      </div>
+
+      <div id="staffListContainer"></div>
+    </div>
+
+    <!-- TAB 4: ALERTS (SHIFT LATE/EARLY BUFFER NOTIFICATIONS) -->
+    <div class="mobile-view" id="view-alerts">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+        <div>
+          <h2 style="font-size:1.05rem; font-weight:800; margin:0;">Shift Alerts</h2>
+          <div style="font-size:0.75rem; color:var(--text-dim);">Late check-ins &amp; early check-outs</div>
+        </div>
+        <button class="btn btn-ghost" id="clearAllAlertsBtn" style="font-size:0.75rem; padding:6px 10px;">Mark All Read</button>
+      </div>
+      <div id="alertsListContainer"></div>
+    </div>
+
+  </main>
+
+  <!-- Bottom Navigation Bar with Modern SVGs -->
+  <nav class="bottom-nav">
+    <div class="nav-tab" data-tab="overview">
+      <div class="nav-icon">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9"></rect><rect x="14" y="3" width="7" height="5"></rect><rect x="14" y="12" width="7" height="9"></rect><rect x="3" y="16" width="7" height="5"></rect></svg>
+      </div>
+      <div class="nav-label">Overview</div>
+    </div>
+    <div class="nav-tab active" data-tab="attendance">
+      <div class="nav-icon">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line><path d="m9 16 2 2 4-4"></path></svg>
+      </div>
+      <div class="nav-label">Attendance</div>
+    </div>
+    <div class="nav-tab" data-tab="staff">
+      <div class="nav-icon">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+      </div>
+      <div class="nav-label">Staff</div>
+    </div>
+    <div class="nav-tab" data-tab="alerts">
+      <div class="nav-icon">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>
+      </div>
+      <div class="nav-label">Alerts</div>
+      <span class="nav-badge" id="bottomAlertBadge" style="display:none;">0</span>
+    </div>
+  </nav>
+
+</div>
+
+<!-- ===================== MODALS ===================== -->
+
+<!-- 1. Add / Edit Staff Modal (Staff ID removed per user request, auto-generated) -->
+<div class="modal-backdrop" id="staffModal">
+  <div class="modal-sheet">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
+      <h3 style="margin:0; font-size:1.15rem; font-weight:800;" id="staffModalTitle">Add Staff Member</h3>
+      <button class="btn btn-ghost" style="padding:4px 8px;" data-close-modal="staffModal">✕</button>
+    </div>
+    <div style="margin-bottom:12px;">
+      <label style="font-size:0.75rem; color:var(--text-dim); display:block; margin-bottom:4px;">Full Name</label>
+      <input id="staffFullName" placeholder="e.g. Sarah Miller">
+    </div>
+    <div style="margin-bottom:12px;">
+      <label style="font-size:0.75rem; color:var(--text-dim); display:block; margin-bottom:4px;">Role / Designation</label>
+      <input id="staffRole" placeholder="e.g. Head Chocolatier, Barista, Cashier">
+    </div>
+    <div style="margin-bottom:12px;">
+      <label style="font-size:0.75rem; color:var(--text-dim); display:block; margin-bottom:4px;">Assigned Shop</label>
+      <select id="staffStoreSelect"></select>
+    </div>
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:18px;">
+      <div>
+        <label style="font-size:0.75rem; color:var(--text-dim); display:block; margin-bottom:4px;">Shift Starts (In)</label>
+        <input type="time" id="staffShiftIn" value="09:00">
+      </div>
+      <div>
+        <label style="font-size:0.75rem; color:var(--text-dim); display:block; margin-bottom:4px;">Shift Ends (Out)</label>
+        <input type="time" id="staffShiftOut" value="18:00">
+      </div>
+    </div>
+    <button class="btn btn-primary" id="saveStaffBtn" style="width:100%; padding:13px; font-size:0.95rem;">Save Staff Member</button>
+  </div>
+</div>
+
+<!-- 2. Face Photo Registration Modal (Lenskart alignment & Auto-capture) -->
+<div class="modal-backdrop" id="faceEnrollModal">
+  <div class="modal-sheet">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+      <div>
+        <h3 style="margin:0; font-size:1.1rem; font-weight:800;">Register Face Photo</h3>
+        <div style="font-size:0.75rem; color:var(--text-dim);" id="faceEnrollStaffName">Staff Member</div>
+      </div>
+      <button class="btn btn-ghost" style="padding:4px 8px;" id="closeFaceEnrollBtn">✕</button>
+    </div>
+
+    <!-- Duplicate Face Warning Alert Banner -->
+    <div id="enrollDuplicateAlert" class="enroll-duplicate-alert" style="display:none;"></div>
+
+    <div class="face-cam-wrap">
+      <video id="faceEnrollVideo" autoplay muted playsinline></video>
+      <canvas id="faceEnrollCanvas"></canvas>
+
+      <!-- Lenskart-style rectangular alignment guide overlay -->
+      <div class="lenskart-overlay">
+        <div class="lenskart-box" id="lenskartBox">
+          <span class="lenskart-corner tl"></span>
+          <span class="lenskart-corner tr"></span>
+          <span class="lenskart-corner bl"></span>
+          <span class="lenskart-corner br"></span>
+          <div class="lenskart-eyeline">
+            <span>EYE LEVEL</span>
+          </div>
+          <div class="lenskart-crosshair"></div>
+          <div class="lenskart-progress-bar-wrap">
+            <div class="lenskart-progress-fill" id="lenskartProgressFill"></div>
+          </div>
+        </div>
+        <div class="lenskart-guidance-pill" id="lenskartGuidancePill">
+          Position face inside the box
+        </div>
+      </div>
+    </div>
+
+    <div style="display:flex; align-items:center; gap:8px; margin-bottom:10px; font-size:0.8rem; color:var(--text-dim);" id="faceEnrollStatus">
+      <span id="faceStatusDot" style="width:8px; height:8px; border-radius:50%; background:var(--warn); display:inline-block;"></span>
+      <span id="faceStatusText">Starting AI camera&hellip;</span>
+    </div>
+
+    <!-- Captured Face Thumbnails -->
+    <div id="capturedPhotosRow" style="display:flex; gap:8px; margin-bottom:14px; min-height:54px; overflow-x:auto; align-items:center;">
+      <span style="font-size:0.75rem; color:var(--text-dim);">No photos captured yet. Hold face steady to auto-capture.</span>
+    </div>
+
+    <div style="display:flex; gap:8px;">
+      <button class="btn btn-primary" id="captureFaceSampleBtn" style="flex:1; padding:12px;" disabled>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path><circle cx="12" cy="13" r="4"></circle></svg>
+        <span>Take Photo (<span id="faceSampleCount">0</span>/3+)</span>
+      </button>
+      <button class="btn btn-primary" id="saveFaceEnrollmentBtn" style="padding:12px 18px; background:#fff; color:#080A08;" disabled>
+        Save Face
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- 3. Manual Attendance Punch Modal -->
+<div class="modal-backdrop" id="manualPunchModal">
+  <div class="modal-sheet">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+      <h3 style="margin:0; font-size:1.15rem; font-weight:800;">Manual Punch</h3>
+      <button class="btn btn-ghost" style="padding:4px 8px;" data-close-modal="manualPunchModal">✕</button>
+    </div>
+    <div style="margin-bottom:10px;">
+      <label style="font-size:0.75rem; color:var(--text-dim); display:block; margin-bottom:4px;">Staff Member</label>
+      <select id="manualStaffSelect"></select>
+    </div>
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:10px;">
+      <div>
+        <label style="font-size:0.75rem; color:var(--text-dim); display:block; margin-bottom:4px;">Punch Type</label>
+        <select id="manualPunchType">
+          <option value="check_in">Check In</option>
+          <option value="check_out">Check Out</option>
+        </select>
+      </div>
+      <div>
+        <label style="font-size:0.75rem; color:var(--text-dim); display:block; margin-bottom:4px;">Time</label>
+        <input type="datetime-local" id="manualPunchTime">
+      </div>
+    </div>
+    <div style="margin-bottom:16px;">
+      <label style="font-size:0.75rem; color:var(--text-dim); display:block; margin-bottom:4px;">Reason</label>
+      <input id="manualPunchReason" placeholder="e.g. Forgot to scan, tablet busy">
+    </div>
+    <button class="btn btn-primary" id="submitManualPunchBtn" style="width:100%; padding:13px;">Save Attendance</button>
+  </div>
+</div>
+
+<!-- 4. Add Shop Modal -->
+<div class="modal-backdrop" id="shopModal">
+  <div class="modal-sheet">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+      <h3 style="margin:0; font-size:1.15rem; font-weight:800;">Add Shop / Branch</h3>
+      <button class="btn btn-ghost" style="padding:4px 8px;" data-close-modal="shopModal">✕</button>
+    </div>
+    <div style="margin-bottom:12px;">
+      <label style="font-size:0.75rem; color:var(--text-dim); display:block; margin-bottom:4px;">Shop / Store Name</label>
+      <input id="shopNameInput" placeholder="e.g. Airport Branch, Cafe Annex">
+    </div>
+    <div style="margin-bottom:12px;">
+      <label style="font-size:0.75rem; color:var(--text-dim); display:block; margin-bottom:4px;">Address / Location</label>
+      <input id="shopAddressInput" placeholder="e.g. Departure Concourse, Ground Floor">
+    </div>
+    <div style="margin-bottom:16px;">
+      <label style="font-size:0.75rem; color:var(--text-dim); display:block; margin-bottom:4px;">Timezone</label>
+      <input id="shopTimezoneInput" value="Asia/Kolkata">
+    </div>
+    <button class="btn btn-primary" id="saveShopBtn" style="width:100%; padding:13px;">Save Shop</button>
+  </div>
+</div>
+
+<!-- 5. Add Kiosk Modal -->
+<div class="modal-backdrop" id="kioskModal">
+  <div class="modal-sheet">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+      <h3 style="margin:0; font-size:1.15rem; font-weight:800;">Add Attendance Kiosk</h3>
+      <button class="btn btn-ghost" style="padding:4px 8px;" data-close-modal="kioskModal">✕</button>
+    </div>
+    <div style="margin-bottom:12px;">
+      <label style="font-size:0.75rem; color:var(--text-dim); display:block; margin-bottom:4px;">Kiosk Name</label>
+      <input id="kioskNameInput" placeholder="e.g. Main Register Tablet, Kitchen Station">
+    </div>
+    <div style="margin-bottom:12px;">
+      <label style="font-size:0.75rem; color:var(--text-dim); display:block; margin-bottom:4px;">Terminal ID / Code</label>
+      <input id="kioskCodeInput" placeholder="e.g. cafe-kiosk-2" class="mono">
+    </div>
+    <div style="margin-bottom:12px;">
+      <label style="font-size:0.75rem; color:var(--text-dim); display:block; margin-bottom:4px;">Assigned Shop</label>
+      <select id="kioskStoreSelect"></select>
+    </div>
+    <div style="margin-bottom:16px;">
+      <label style="font-size:0.75rem; color:var(--text-dim); display:block; margin-bottom:4px;">Custom Passkey (Optional)</label>
+      <input id="kioskCustomPassInput" placeholder="Leave empty for auto-generated password" class="mono">
+    </div>
+    <button class="btn btn-primary" id="saveKioskBtn" style="width:100%; padding:13px;">Register Kiosk</button>
+  </div>
+</div>
+
+<!-- 6. Edit Attendance Punch Modal -->
+<div class="modal-backdrop" id="editPunchModal">
+  <div class="modal-sheet">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+      <h3 style="margin:0; font-size:1.15rem; font-weight:800;">Edit Attendance Punch</h3>
+      <button class="btn btn-ghost" style="padding:4px 8px;" data-close-modal="editPunchModal">✕</button>
+    </div>
+    <input type="hidden" id="editPunchId">
+    <div id="editPunchLockedNotice" style="display:none; background:rgba(245,166,35,0.12); border:1px solid rgba(245,166,35,0.35); border-radius:10px; padding:10px 12px; margin-bottom:12px; font-size:0.8rem; color:#F5A623;">
+      🔒 <strong>Verified Attendance:</strong> This attendance was verified and recorded by staff via face recognition. Owner cannot update attendance once given.
+    </div>
+    <div style="background:var(--surface-2); border:1px solid var(--border); border-radius:12px; padding:10px 12px; margin-bottom:12px;">
+      <div style="font-size:0.7rem; color:var(--text-dim); font-weight:700; text-transform:uppercase; margin-bottom:2px;">Staff Member</div>
+      <div style="font-weight:800; font-size:0.95rem; color:#fff;" id="editPunchStaffName">--</div>
+    </div>
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:12px;">
+      <div>
+        <label style="font-size:0.75rem; color:var(--text-dim); display:block; margin-bottom:4px;">Punch Type</label>
+        <select id="editPunchType">
+          <option value="check_in">Check In</option>
+          <option value="check_out">Check Out</option>
+        </select>
+      </div>
+      <div>
+        <label style="font-size:0.75rem; color:var(--text-dim); display:block; margin-bottom:4px;">Shift Status</label>
+        <select id="editPunchStatus">
+          <option value="on_time">On Time</option>
+          <option value="late_check_in">Late Check In</option>
+          <option value="early_check_out">Early Check Out</option>
+          <option value="late_check_out">Overtime</option>
+        </select>
+      </div>
+    </div>
+    <div style="margin-bottom:12px;">
+      <label style="font-size:0.75rem; color:var(--text-dim); display:block; margin-bottom:4px;">Date &amp; Time</label>
+      <input type="datetime-local" id="editPunchTime">
+    </div>
+    <div style="margin-bottom:16px;">
+      <label style="font-size:0.75rem; color:var(--text-dim); display:block; margin-bottom:4px;">Reason / Note</label>
+      <input id="editPunchReason" placeholder="Reason for edit">
+    </div>
+    <div style="display:flex; gap:10px;">
+      <button class="btn btn-danger" id="deletePunchBtn" style="flex:1; padding:12px;">Delete Punch</button>
+      <button class="btn btn-primary" id="saveEditPunchBtn" style="flex:2; padding:12px;">Save Changes</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ===========================================================================
+// State & API Helpers
+// ===========================================================================
+let backendUrl = '';
+let token = '';
+let currentStaff = [];
+let currentStores = [];
+let activeStoreId = localStorage.getItem('attendance_active_store') || 'all';
+let currentMonth = new Date().toISOString().slice(0, 7); // 'YYYY-MM'
+let activeFilterMode = 'monthly'; // 'monthly', 'day', 'custom'
+let activeEnrollStaffId = null;
+let capturedDescriptors = [];
+let capturedThumbnail = null;
+let enrollStream = null;
+let faceMesh = null;
+let currentLandmarks = null;
+let currentBox = null;
+let isEnrollLoopRunning = false;
+let isProcessingFrame = false;
+let notifTimer = null;
+
+function api(path, opts = {}) {
+  return fetch(`${backendUrl}/api${path}`, {
+    ...opts,
+    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}`, ...(opts.headers || {}) },
+  }).then(async r => {
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(data.error || `Request failed (${r.status})`);
+    return data;
+  });
+}
+
+function toast(msg, ms = 2600) {
+  const el = document.getElementById('toast');
+  el.textContent = msg; el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), ms);
+}
+
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+}
+
+function fmtDate(iso) {
+  if (!iso) return '—';
+  const d = new Date(iso.endsWith('Z') ? iso : iso + 'Z');
+  return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+}
+
+function openModal(id) { document.getElementById(id).classList.add('show'); }
+function closeModal(id) { document.getElementById(id).classList.remove('show'); }
+document.querySelectorAll('[data-close-modal]').forEach(b => {
+  b.addEventListener('click', () => closeModal(b.dataset.closeModal));
+});
+
+// ===========================================================================
+// Multi-Store (Shop) Management
+// ===========================================================================
+async function loadStores() {
+  try {
+    const data = await api('/stores');
+    currentStores = data.stores || [];
+    const activeSel = document.getElementById('activeShopSelector');
+    const staffSel = document.getElementById('staffStoreSelect');
+    const kioskSel = document.getElementById('kioskStoreSelect');
+
+    let opts = '<option value="all">🏬 All Shops</option>';
+    let formOpts = '';
+    currentStores.forEach(s => {
+      opts += `<option value="${s.id}" ${s.id === activeStoreId ? 'selected' : ''}>🏬 ${esc(s.name)}</option>`;
+      formOpts += `<option value="${s.id}">${esc(s.name)}</option>`;
+    });
+    if (activeSel) activeSel.innerHTML = opts;
+    if (staffSel) staffSel.innerHTML = formOpts || '<option value="">Default Shop</option>';
+    if (kioskSel) kioskSel.innerHTML = formOpts || '<option value="">Default Shop</option>';
+  } catch (e) {
+    console.error('Failed to load stores:', e);
+  }
+}
+
+document.getElementById('activeShopSelector')?.addEventListener('change', (e) => {
+  activeStoreId = e.target.value;
+  localStorage.setItem('attendance_active_store', activeStoreId);
+  toast(`Switched shop view: ${e.target.options[e.target.selectedIndex].text}`);
+  const activeTab = document.querySelector('.nav-tab.active')?.dataset.tab || 'overview';
+  if (activeTab === 'overview') loadOverview();
+  else if (activeTab === 'attendance') loadAttendanceTab();
+  else if (activeTab === 'staff') loadStaff();
+  else if (activeTab === 'alerts') loadAlerts();
+});
+
+// ===========================================================================
+// Session & Login
+// ===========================================================================
+function loadSession() {
+  try {
+    const s = JSON.parse(localStorage.getItem('attendance_admin_session'));
+    if (s && s.token && s.backendUrl) { token = s.token; backendUrl = s.backendUrl; return true; }
+  } catch {}
+  return false;
+}
+function saveSession(email) {
+  localStorage.setItem('attendance_admin_session', JSON.stringify({ token, backendUrl, email }));
+}
+
+document.getElementById('loginBtn').addEventListener('click', async () => {
+  const url = (window.location.origin && window.location.origin.startsWith('http')) 
+    ? window.location.origin 
+    : (backendUrl || 'http://localhost:4000');
+  const email = document.getElementById('loginEmail').value.trim();
+  const password = document.getElementById('loginPassword').value;
+  const errEl = document.getElementById('loginError');
+  errEl.textContent = '';
+  if (!email || !password) { errEl.textContent = 'Please enter your email and password.'; return; }
+  try {
+    const resp = await fetch(`${url}/api/auth/login`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password }),
+    });
+    const data = await resp.json();
+    if (!resp.ok) { errEl.textContent = data.error || 'Login failed.'; return; }
+    backendUrl = url; token = data.token;
+    saveSession(data.admin.email);
+    await enterApp();
+  } catch (e) {
+    errEl.textContent = 'Could not reach server.';
+  }
+});
+
+document.getElementById('logoutBtn').addEventListener('click', () => {
+  localStorage.removeItem('attendance_admin_session');
+  location.reload();
+});
+
+async function enterApp() {
+  document.getElementById('loginScreen').style.display = 'none';
+  document.getElementById('appScreen').style.display = 'flex';
+  
+  await loadStores();
+  switchTab('overview');
+  fetchNotifications();
+  if (notifTimer) clearInterval(notifTimer);
+  notifTimer = setInterval(fetchNotifications, 15000);
+}
+
+// ===========================================================================
+// Mobile Tab Navigation
+// ===========================================================================
+function switchTab(tabName) {
+  document.querySelectorAll('.nav-tab').forEach(t => {
+    t.classList.toggle('active', t.dataset.tab === tabName);
+  });
+  document.querySelectorAll('.mobile-view').forEach(v => {
+    v.classList.toggle('active', v.id === `view-${tabName}`);
+  });
+
+  if (tabName === 'overview') loadOverview();
+  if (tabName === 'attendance') loadAttendanceTab();
+  if (tabName === 'staff') loadStaff();
+  if (tabName === 'alerts') loadAlerts();
+}
+
+document.querySelectorAll('.nav-tab').forEach(t => {
+  t.addEventListener('click', () => switchTab(t.dataset.tab));
+});
+document.getElementById('headerNotifBtn').addEventListener('click', () => switchTab('alerts'));
+
+// ===========================================================================
+// TAB 1: Overview
+// ===========================================================================
+async function loadOverview() {
+  try {
+    const summaryUrl = `/dashboard/summary${activeStoreId && activeStoreId !== 'all' ? `?storeId=${activeStoreId}` : ''}`;
+    const summary = await api(summaryUrl);
+
+    // User request: "show 1/5 like how many are present out of all"
+    document.getElementById('statPresentToday').innerHTML = `${summary.presentToday} <span style="font-size:1.05rem; color:var(--text-dim); font-weight:600;">/ ${summary.totalEmployees}</span>`;
+    document.getElementById('statActiveStaff').textContent = summary.totalEmployees;
+    document.getElementById('statLateToday').textContent = summary.unreadNotifications || summary.flaggedEventsToday || 0;
+    document.getElementById('statFaceEnrolled').textContent = summary.enrolledEmployees;
+
+    loadKioskCredentialsCard();
+
+    const recentUrl = `/attendance?limit=10${activeStoreId && activeStoreId !== 'all' ? `&storeId=${activeStoreId}` : ''}`;
+    const recent = await api(recentUrl);
+    const listEl = document.getElementById('recentActivityList');
+    if (!recent.events || !recent.events.length) {
+      listEl.innerHTML = '<div style="font-size:0.8rem; color:var(--text-dim); text-align:center; padding:16px;">No check-ins today yet.</div>';
+      return;
+    }
+    listEl.innerHTML = recent.events.map(e => `
+      <div style="display:flex; justify-content:space-between; align-items:center; padding:10px 0; border-bottom:1px solid rgba(255,255,255,0.05); gap:6px;">
+        <div style="flex:1; min-width:0;">
+          <div style="font-weight:700; font-size:0.88rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${esc(e.employeeName)}</div>
+          <div style="font-size:0.72rem; color:var(--text-dim);">${esc(e.employeeCode || '')} &bull; ${fmtDate(e.eventTimestamp)}${e.reason ? ` &bull; <em>"${esc(e.reason)}"</em>` : ''}</div>
+        </div>
+        <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
+          <span class="badge ${e.eventType === 'check_in' ? 'good' : 'dim'}">${e.eventType === 'check_in' ? 'In' : 'Out'}</span>
+          ${e.shiftStatus && e.shiftStatus !== 'on_time' ? '<span class="badge bad">Late</span>' : ''}
+          ${e.recognitionStatus !== 'manual_override' ? `
+            <span class="badge good" style="font-size:0.65rem;" title="Given by staff via Face Recognition">👤 Verified</span>
+            <button class="btn btn-ghost" disabled style="opacity:0.35; cursor:not-allowed; padding:4px 7px; font-size:0.75rem;" title="Attendance already given by staff - Owner cannot update">🔒</button>
+          ` : `
+            <span class="badge dim" style="font-size:0.65rem;" title="Manual entry by owner">Manual</span>
+            <button class="btn btn-ghost" data-edit-punch="${e.id}" style="padding:4px 7px; font-size:0.75rem;" title="Edit manual punch">✏️</button>
+            <button class="btn btn-danger" data-delete-punch="${e.id}" style="padding:4px 7px; font-size:0.75rem;" title="Delete manual punch">✕</button>
+          `}
+        </div>
+      </div>
+    `).join('');
+
+    listEl.querySelectorAll('[data-edit-punch]').forEach(btn => {
+      btn.onclick = () => {
+        const punch = recent.events.find(ev => ev.id === btn.dataset.editPunch);
+        if (punch) openEditPunchModal(punch);
+      };
+    });
+
+    listEl.querySelectorAll('[data-delete-punch]').forEach(btn => {
+      btn.onclick = async () => {
+        if (!confirm('Are you sure you want to permanently delete this attendance punch?')) return;
+        try {
+          await api(`/attendance/events/${btn.dataset.deletePunch}`, { method: 'DELETE' });
+          toast('Attendance punch deleted.');
+          loadOverview();
+        } catch (err) { toast(err.message); }
+      };
+    });
+
+  } catch (e) { toast(e.message); }
+}
+
+// Collapsible button for Terminal Passkeys & Login
+document.getElementById('toggleKiosksCollapseBtn')?.addEventListener('click', () => {
+  const card = document.getElementById('kioskConnectionCard');
+  const badge = document.getElementById('kioskToggleStateText');
+  const isHidden = (card.style.display === 'none' || !card.style.display);
+  if (isHidden) {
+    card.style.display = 'block';
+    badge.innerHTML = '<span>Hide Passkeys</span> ▴';
+    loadKioskCredentialsCard();
+  } else {
+    card.style.display = 'none';
+    badge.innerHTML = '<span>Show Passkeys</span> ▾';
+  }
+});
+
+async function loadKioskCredentialsCard() {
+  const wrap = document.getElementById('kioskCredentialsContainer');
+  if (!wrap) return;
+  try {
+    const url = `/kiosks${activeStoreId && activeStoreId !== 'all' ? `?storeId=${activeStoreId}` : ''}`;
+    const data = await api(url);
+    const kiosks = data.kiosks || [];
+    if (!kiosks.length) {
+      wrap.innerHTML = `
+        <div style="font-size:0.8rem; color:var(--text-dim); text-align:center; padding:12px;">
+          No kiosks registered for this shop yet.
+          <div style="margin-top:8px;">
+            <button class="btn btn-primary" onclick="openAddKioskModal()" style="font-size:0.78rem; padding:6px 14px;">+ Register First Kiosk</button>
+          </div>
+        </div>`;
+      return;
+    }
+    wrap.innerHTML = kiosks.map(k => `
+      <div style="background:var(--surface-2); border:1px solid var(--border); border-radius:14px; padding:12px; margin-bottom:8px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+          <div>
+            <span style="font-weight:700; font-size:0.9rem; color:#fff;">${esc(k.name)}</span>
+            <span style="font-size:0.72rem; color:var(--text-dim); margin-left:6px;">(${esc(k.kioskCode)})</span>
+          </div>
+          <div style="display:flex; align-items:center; gap:6px;">
+            <span class="badge ${k.status === 'active' ? 'good' : 'dim'}">${k.status === 'active' ? 'Active' : 'Disabled'}</span>
+            <button class="btn btn-danger" data-delete-kiosk="${k.id}" style="padding:2px 7px; font-size:0.7rem;" title="Delete kiosk">✕</button>
+          </div>
+        </div>
+
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:10px; font-size:0.78rem;">
+          <div style="background:rgba(0,0,0,0.35); padding:8px 10px; border-radius:10px; border:1px solid rgba(255,255,255,0.06);">
+            <div style="color:var(--text-dim); font-size:0.65rem; font-weight:700; margin-bottom:3px; text-transform:uppercase;">Terminal ID</div>
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <span class="mono" style="font-weight:700; color:var(--accent); font-size:0.88rem;">${esc(k.kioskCode)}</span>
+              <button class="btn btn-ghost" data-copy-text="${esc(k.kioskCode)}" style="padding:2px 7px; font-size:0.68rem;">Copy</button>
+            </div>
+          </div>
+
+          <div style="background:rgba(0,0,0,0.35); padding:8px 10px; border-radius:10px; border:1px solid rgba(255,255,255,0.06);">
+            <div style="color:var(--text-dim); font-size:0.65rem; font-weight:700; margin-bottom:3px; text-transform:uppercase;">Passkey</div>
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <span class="mono" id="kiosk-pass-${k.id}" style="font-weight:700; color:#fff; font-size:0.88rem;">${esc(k.passkey || 'aizan123')}</span>
+              <button class="btn btn-ghost" data-copy-pass="${k.id}" style="padding:2px 7px; font-size:0.68rem;">Copy</button>
+            </div>
+          </div>
+        </div>
+
+        <div style="display:flex; gap:8px;">
+          <button class="btn btn-ghost" data-gen-pass="${k.id}" style="flex:1; padding:7px 10px; font-size:0.74rem;">
+            🔄 New Password
+          </button>
+          <button class="btn btn-primary" data-copy-all="${k.id}" data-code="${esc(k.kioskCode)}" style="padding:7px 12px; font-size:0.74rem;">
+            📋 Copy Login
+          </button>
+        </div>
+      </div>
+    `).join('');
+
+    wrap.querySelectorAll('[data-copy-text]').forEach(btn => {
+      btn.onclick = () => {
+        navigator.clipboard.writeText(btn.dataset.copyText);
+        toast('Terminal ID copied!');
+      };
+    });
+    wrap.querySelectorAll('[data-copy-pass]').forEach(btn => {
+      btn.onclick = () => {
+        const text = document.getElementById(`kiosk-pass-${btn.dataset.copyPass}`).textContent;
+        navigator.clipboard.writeText(text);
+        toast('Terminal passkey copied!');
+      };
+    });
+    wrap.querySelectorAll('[data-copy-all]').forEach(btn => {
+      btn.onclick = () => {
+        const pass = document.getElementById(`kiosk-pass-${btn.dataset.copyAll}`).textContent;
+        const code = btn.dataset.code;
+        navigator.clipboard.writeText(`Terminal ID: ${code}\nPasskey: ${pass}`);
+        toast('Terminal login copied!');
+      };
+    });
+    wrap.querySelectorAll('[data-gen-pass]').forEach(btn => {
+      btn.onclick = async () => {
+        try {
+          const res = await api(`/kiosks/${btn.dataset.genPass}/generate-password`, { method: 'POST' });
+          document.getElementById(`kiosk-pass-${btn.dataset.genPass}`).textContent = res.passkey;
+          navigator.clipboard.writeText(res.passkey);
+          toast(`New password: ${res.passkey} (Copied!)`);
+        } catch (e) { toast(e.message); }
+      };
+    });
+    wrap.querySelectorAll('[data-delete-kiosk]').forEach(btn => {
+      btn.onclick = async () => {
+        if (!confirm('Are you sure you want to remove this kiosk?')) return;
+        try {
+          await api(`/kiosks/${btn.dataset.deleteKiosk}`, { method: 'DELETE' });
+          toast('Kiosk removed.');
+          loadKioskCredentialsCard();
+        } catch (e) { toast(e.message); }
+      };
+    });
+  } catch (e) {
+    wrap.innerHTML = `<div style="color:var(--bad); font-size:0.75rem; text-align:center;">Failed to load kiosks: ${esc(e.message)}</div>`;
+  }
+}
+
+document.getElementById('refreshRecentBtn').addEventListener('click', loadOverview);
+document.getElementById('refreshKiosksBtn').addEventListener('click', loadKioskCredentialsCard);
+document.getElementById('overviewAddStaffBtn').addEventListener('click', () => openStaffModal());
+document.getElementById('overviewManualPunchBtn').addEventListener('click', openManualPunchModal);
+
+// ===========================================================================
+// TAB 2: Attendance (Monthly Graph per Person & Date Filtering)
+// ===========================================================================
+async function populateStaffFilterDropdown() {
+  const select = document.getElementById('attendanceStaffFilter');
+  if (!select) return;
+  const currentVal = select.value;
+  try {
+    const url = `/employees${activeStoreId && activeStoreId !== 'all' ? `?storeId=${activeStoreId}` : ''}`;
+    const data = await api(url);
+    currentStaff = data.employees || [];
+    let html = '<option value="all">👥 All Staff Members</option>';
+    currentStaff.forEach(emp => {
+      html += `<option value="${emp.id}" ${emp.id === currentVal ? 'selected' : ''}>${esc(emp.fullName)} (${esc(emp.employeeCode)})</option>`;
+    });
+    select.innerHTML = html;
+  } catch (e) {
+    console.error('Failed to populate staff filter:', e);
+  }
+}
+
+document.getElementById('attendanceStaffFilter').addEventListener('change', () => {
+  if (activeFilterMode === 'monthly') loadMonthlySummary();
+  else if (activeFilterMode === 'day') loadDayLog(document.getElementById('singleDayInput').value || new Date().toISOString().slice(0, 10));
+  else if (activeFilterMode === 'custom') {
+    const from = document.getElementById('filterFromDate').value;
+    const to = document.getElementById('filterToDate').value;
+    if (from && to) loadCustomRange(from, to);
+  }
+});
+
+function updateMonthUI() {
+  const [year, m] = currentMonth.split('-').map(Number);
+  const dateObj = new Date(year, m - 1, 1);
+  const formatted = dateObj.toLocaleDateString([], { month: 'long', year: 'numeric' });
+  document.getElementById('currentMonthText').textContent = formatted;
+  const badgeEl = document.getElementById('attendanceMonthBadge');
+  if (badgeEl) badgeEl.textContent = formatted;
+}
+
+document.getElementById('prevMonthBtn').addEventListener('click', () => {
+  let [y, m] = currentMonth.split('-').map(Number);
+  m--;
+  if (m < 1) { m = 12; y--; }
+  currentMonth = `${y}-${String(m).padStart(2, '0')}`;
+  updateMonthUI();
+  loadAttendanceTab();
+});
+
+document.getElementById('nextMonthBtn').addEventListener('click', () => {
+  let [y, m] = currentMonth.split('-').map(Number);
+  m++;
+  if (m > 12) { m = 1; y++; }
+  currentMonth = `${y}-${String(m).padStart(2, '0')}`;
+  updateMonthUI();
+  loadAttendanceTab();
+});
+
+// Mode selector chips
+document.getElementById('chipMonthlyGraph').addEventListener('click', () => {
+  activeFilterMode = 'monthly';
+  document.querySelectorAll('.filter-chip').forEach(c => c.classList.remove('active'));
+  document.getElementById('chipMonthlyGraph').classList.add('active');
+  document.getElementById('customDateFilterBox').style.display = 'none';
+  document.getElementById('singleDayPickerBox').style.display = 'none';
+  document.getElementById('attendanceViewSubtitle').textContent = 'STAFF MONTHLY ATTENDANCE';
+  loadAttendanceTab();
+});
+
+document.getElementById('chipDayView').addEventListener('click', () => {
+  activeFilterMode = 'day';
+  document.querySelectorAll('.filter-chip').forEach(c => c.classList.remove('active'));
+  document.getElementById('chipDayView').classList.add('active');
+  document.getElementById('customDateFilterBox').style.display = 'none';
+  document.getElementById('singleDayPickerBox').style.display = 'block';
+  document.getElementById('singleDayInput').value = new Date().toISOString().slice(0, 10);
+  document.getElementById('attendanceViewSubtitle').textContent = 'SINGLE DAY LOG';
+  loadDayLog(document.getElementById('singleDayInput').value);
+});
+
+document.getElementById('chipCustomDates').addEventListener('click', () => {
+  activeFilterMode = 'custom';
+  document.querySelectorAll('.filter-chip').forEach(c => c.classList.remove('active'));
+  document.getElementById('chipCustomDates').classList.add('active');
+  document.getElementById('singleDayPickerBox').style.display = 'none';
+  document.getElementById('customDateFilterBox').style.display = 'block';
+  const now = new Date();
+  document.getElementById('filterToDate').value = now.toISOString().slice(0, 10);
+  const weekAgo = new Date(now.getTime() - 7*86400000);
+  document.getElementById('filterFromDate').value = weekAgo.toISOString().slice(0, 10);
+});
+
+document.getElementById('applySingleDayBtn').addEventListener('click', () => {
+  loadDayLog(document.getElementById('singleDayInput').value);
+});
+document.getElementById('applyDateFilterBtn').addEventListener('click', () => {
+  const from = document.getElementById('filterFromDate').value;
+  const to = document.getElementById('filterToDate').value;
+  if (!from || !to) { toast('Please pick both dates.'); return; }
+  loadCustomRange(from, to);
+});
+
+async function loadAttendanceTab() {
+  updateMonthUI();
+  await populateStaffFilterDropdown();
+  if (activeFilterMode === 'monthly') {
+    await loadMonthlySummary();
+  } else if (activeFilterMode === 'day') {
+    const day = document.getElementById('singleDayInput')?.value || new Date().toISOString().slice(0, 10);
+    await loadDayLog(day);
+  } else if (activeFilterMode === 'custom') {
+    const from = document.getElementById('filterFromDate')?.value;
+    const to = document.getElementById('filterToDate')?.value;
+    if (from && to) await loadCustomRange(from, to);
+  }
+}
+
+async function loadMonthlySummary() {
+  const container = document.getElementById('attendanceCardsContainer');
+  container.innerHTML = '<div style="text-align:center; padding:24px; color:var(--text-dim);">Loading attendance graph&hellip;</div>';
+  try {
+    const selectedEmp = document.getElementById('attendanceStaffFilter')?.value;
+    let url = `/reports/monthly?month=${currentMonth}`;
+    if (activeStoreId && activeStoreId !== 'all') url += `&storeId=${activeStoreId}`;
+    if (selectedEmp && selectedEmp !== 'all') url += `&employeeId=${selectedEmp}`;
+    const data = await api(url);
+    const report = data.report || [];
+    const maxDays = data.maxDays || 1;
+
+    if (!report.length) {
+      container.innerHTML = '<div style="text-align:center; padding:24px; color:var(--text-dim);">No staff records found for this selection.</div>';
+      return;
+    }
+
+    container.innerHTML = report.map(r => {
+      const initials = r.fullName.split(' ').map(p => p[0]).join('').slice(0, 2).toUpperCase();
+      const percent = Math.min(100, Math.round((r.totalDaysPresent / maxDays) * 100));
+
+      return `
+        <div class="emp-attendance-card" id="card-${r.employeeId}">
+          <div class="emp-card-top">
+            <div class="emp-avatar">${initials}</div>
+            <div class="emp-meta">
+              <div class="emp-name">${esc(r.fullName)}</div>
+              <div class="emp-role">${esc(r.designation || 'Staff')} &bull; Shift: ${esc(r.shiftInTime)} - ${esc(r.shiftOutTime)}</div>
+            </div>
+            <div>
+              <div class="emp-days-badge">${r.totalDaysPresent} Days</div>
+              <div class="emp-days-sub">Present this month</div>
+            </div>
+          </div>
+
+          <!-- Progress Bar Graph -->
+          <div class="progress-bar-wrap">
+            <div class="progress-bar-fill" style="width: ${percent}%;"></div>
+          </div>
+
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <div class="emp-stats-pills">
+              <span class="badge dim">${r.totalHours} hrs</span>
+              ${r.lateCount > 0 ? `<span class="badge warn">⚠️ ${r.lateCount} Late</span>` : '<span class="badge good">✓ On Time</span>'}
+              ${r.earlyCount > 0 ? `<span class="badge bad">${r.earlyCount} Left Early</span>` : ''}
+            </div>
+            <div style="display:flex; gap:6px;">
+              <button class="btn btn-ghost" data-quick-punch="${r.employeeId}" style="padding:4px 8px; font-size:0.72rem;">+ Punch</button>
+              <button class="btn btn-ghost" data-toggle-history="${r.employeeId}" style="padding:4px 9px; font-size:0.72rem;">Details ▾</button>
+            </div>
+          </div>
+
+          <div id="history-${r.employeeId}" style="display:none; margin-top:12px; padding-top:10px; border-top:1px solid rgba(255,255,255,0.06); font-size:0.78rem;">
+            <div style="color:var(--text-dim); margin-bottom:6px; font-weight:600;">Days Attended:</div>
+            ${r.presentDates && r.presentDates.length 
+              ? `<div style="display:flex; flex-wrap:wrap; gap:4px;">${r.presentDates.map(d => `<span style="background:var(--surface-2); padding:3px 7px; border-radius:6px; border:1px solid var(--border); font-family:monospace;">${d.slice(8)}th</span>`).join('')}</div>`
+              : '<span style="color:var(--text-dim);">No punches recorded yet this month.</span>'}
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    container.querySelectorAll('[data-toggle-history]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const hEl = document.getElementById(`history-${btn.dataset.toggleHistory}`);
+        const isHidden = hEl.style.display === 'none';
+        hEl.style.display = isHidden ? 'block' : 'none';
+        btn.textContent = isHidden ? 'Hide ▴' : 'Details ▾';
+      });
+    });
+
+    container.querySelectorAll('[data-quick-punch]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        openManualPunchModal(btn.dataset.quickPunch);
+      });
+    });
+
+  } catch (e) {
+    container.innerHTML = `<div style="color:var(--bad); text-align:center; padding:16px;">Failed to load attendance: ${esc(e.message)}</div>`;
+  }
+}
+
+async function loadDayLog(dateStr) {
+  const container = document.getElementById('attendanceCardsContainer');
+  container.innerHTML = '<div style="text-align:center; padding:24px; color:var(--text-dim);">Loading daily log&hellip;</div>';
+  try {
+    const selectedEmp = document.getElementById('attendanceStaffFilter')?.value;
+    let url = `/reports/daily?date=${dateStr}`;
+    if (activeStoreId && activeStoreId !== 'all') url += `&storeId=${activeStoreId}`;
+    if (selectedEmp && selectedEmp !== 'all') url += `&employeeId=${selectedEmp}`;
+    const data = await api(url);
+    const report = data.report || [];
+    if (!report.length) {
+      container.innerHTML = '<div style="text-align:center; padding:24px; color:var(--text-dim);">No staff records found for this date.</div>';
+      return;
+    }
+    container.innerHTML = report.map(r => `
+      <div class="card" style="margin-bottom:10px;">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <div>
+            <div style="font-weight:700; font-size:0.92rem;">${esc(r.fullName)}</div>
+            <div style="font-size:0.72rem; color:var(--text-dim);">${esc(r.employeeCode)}</div>
+          </div>
+          <div>
+            ${r.present 
+              ? (r.missingPunch ? '<span class="badge warn">Missing Punch</span>' : '<span class="badge good">Present</span>')
+              : '<span class="badge dim">Absent</span>'}
+          </div>
+        </div>
+
+        ${r.present ? `
+          <div style="margin-top:10px; font-size:0.78rem; background:var(--surface-2); padding:10px 12px; border-radius:10px; border:1px solid rgba(255,255,255,0.05); display:flex; flex-direction:column; gap:8px;">
+            <!-- Check In Row -->
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <div>
+                <span style="color:var(--text-dim); font-size:0.7rem; font-weight:700;">CHECK IN:</span>
+                <strong style="margin-left:4px;">${r.firstCheckIn ? fmtDate(r.firstCheckIn) : '—'}</strong>
+                ${r.inShiftStatus && r.inShiftStatus !== 'on_time' ? '<span class="badge bad" style="font-size:0.65rem; margin-left:4px;">Late</span>' : ''}
+              </div>
+              <div style="display:flex; gap:4px; align-items:center;">
+                ${r.checkInId ? `
+                  ${r.inRecStatus && r.inRecStatus !== 'manual_override' ? `
+                    <span class="badge good" style="font-size:0.65rem;" title="Given by staff via Face Biometric">👤 Given</span>
+                    <button class="btn btn-ghost" disabled style="opacity:0.35; cursor:not-allowed; padding:2px 7px; font-size:0.7rem;" title="Attendance already given by staff - Owner cannot update">🔒 Locked</button>
+                  ` : `
+                    <button class="btn btn-ghost" data-edit-daily-id="${r.checkInId}" data-emp-name="${esc(r.fullName)}" data-emp-code="${esc(r.employeeCode)}" data-type="check_in" data-time="${r.firstCheckIn}" data-status="${r.inShiftStatus || 'on_time'}" data-rec="manual_override" style="padding:2px 7px; font-size:0.7rem;" title="Edit check-in punch">✏️ Edit</button>
+                    <button class="btn btn-danger" data-delete-daily-id="${r.checkInId}" style="padding:2px 7px; font-size:0.7rem;" title="Delete manual check-in punch">✕</button>
+                  `}
+                ` : `
+                  <button class="btn btn-ghost" data-add-daily-emp="${r.employeeId}" data-type="check_in" style="padding:2px 7px; font-size:0.7rem;">+ Punch In</button>
+                `}
+              </div>
+            </div>
+
+            <!-- Check Out Row -->
+            <div style="display:flex; justify-content:space-between; align-items:center; border-top:1px solid rgba(255,255,255,0.05); padding-top:6px;">
+              <div>
+                <span style="color:var(--text-dim); font-size:0.7rem; font-weight:700;">CHECK OUT:</span>
+                <strong style="margin-left:4px;">${r.lastCheckOut ? fmtDate(r.lastCheckOut) : '—'}</strong>
+                ${r.outShiftStatus && r.outShiftStatus !== 'on_time' ? `<span class="badge ${r.outShiftStatus === 'early_check_out' ? 'bad' : 'warn'}" style="font-size:0.65rem; margin-left:4px;">${r.outShiftStatus === 'early_check_out' ? 'Early' : 'Overtime'}</span>` : ''}
+              </div>
+              <div style="display:flex; gap:4px; align-items:center;">
+                ${r.checkOutId ? `
+                  ${r.outRecStatus && r.outRecStatus !== 'manual_override' ? `
+                    <span class="badge good" style="font-size:0.65rem;" title="Given by staff via Face Biometric">👤 Given</span>
+                    <button class="btn btn-ghost" disabled style="opacity:0.35; cursor:not-allowed; padding:2px 7px; font-size:0.7rem;" title="Attendance already given by staff - Owner cannot update">🔒 Locked</button>
+                  ` : `
+                    <button class="btn btn-ghost" data-edit-daily-id="${r.checkOutId}" data-emp-name="${esc(r.fullName)}" data-emp-code="${esc(r.employeeCode)}" data-type="check_out" data-time="${r.lastCheckOut}" data-status="${r.outShiftStatus || 'on_time'}" data-rec="manual_override" style="padding:2px 7px; font-size:0.7rem;" title="Edit check-out punch">✏️ Edit</button>
+                    <button class="btn btn-danger" data-delete-daily-id="${r.checkOutId}" style="padding:2px 7px; font-size:0.7rem;" title="Delete manual check-out punch">✕</button>
+                  `}
+                ` : `
+                  <button class="btn btn-ghost" data-add-daily-emp="${r.employeeId}" data-type="check_out" style="padding:2px 7px; font-size:0.7rem;">+ Punch Out</button>
+                `}
+              </div>
+            </div>
+          </div>
+        ` : `
+          <div style="display:flex; justify-content:flex-end; margin-top:8px;">
+            <button class="btn btn-ghost" data-add-daily-emp="${r.employeeId}" data-type="check_in" style="padding:4px 10px; font-size:0.75rem;">+ Mark Attendance</button>
+          </div>
+        `}
+      </div>
+    `).join('');
+
+    container.querySelectorAll('[data-edit-daily-id]').forEach(btn => {
+      btn.onclick = () => {
+        openEditPunchModal({
+          id: btn.dataset.editDailyId,
+          employeeName: btn.dataset.empName,
+          employeeCode: btn.dataset.empCode,
+          eventType: btn.dataset.type,
+          eventTimestamp: btn.dataset.time,
+          shiftStatus: btn.dataset.status,
+          recognitionStatus: btn.dataset.rec || 'manual_override',
+          reason: '',
+        });
+      };
+    });
+
+    container.querySelectorAll('[data-delete-daily-id]').forEach(btn => {
+      btn.onclick = async () => {
+        if (!confirm('Permanently delete this attendance punch?')) return;
+        try {
+          await api(`/attendance/events/${btn.dataset.deleteDailyId}`, { method: 'DELETE' });
+          toast('Attendance punch deleted.');
+          loadDayLog(dateStr);
+          loadOverview();
+        } catch (e) { toast(e.message); }
+      };
+    });
+
+    container.querySelectorAll('[data-add-daily-emp]').forEach(btn => {
+      btn.onclick = () => {
+        openManualPunchModal(btn.dataset.addDailyEmp, dateStr, btn.dataset.type);
+      };
+    });
+  } catch (e) {
+    container.innerHTML = `<div style="color:var(--bad); text-align:center; padding:16px;">Error: ${esc(e.message)}</div>`;
+  }
+}
+
+async function loadCustomRange(from, to) {
+  const container = document.getElementById('attendanceCardsContainer');
+  container.innerHTML = '<div style="text-align:center; padding:24px; color:var(--text-dim);">Filtering by date range&hellip;</div>';
+  try {
+    const selectedEmp = document.getElementById('attendanceStaffFilter')?.value;
+    let url = `/reports/range?from=${from}&to=${to}`;
+    if (activeStoreId && activeStoreId !== 'all') url += `&storeId=${activeStoreId}`;
+    if (selectedEmp && selectedEmp !== 'all') url += `&employeeId=${selectedEmp}`;
+    const data = await api(url);
+    const report = data.report || [];
+    if (!report.length) {
+      container.innerHTML = '<div style="text-align:center; padding:24px; color:var(--text-dim);">No records found in range.</div>';
+      return;
+    }
+    container.innerHTML = report.map(r => `
+      <div class="card" style="margin-bottom:10px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+          <div style="font-weight:700; font-size:0.92rem;">${esc(r.fullName)}</div>
+          <span class="badge good">${r.daysPresent} Days Present</span>
+        </div>
+        <div style="display:flex; justify-content:space-between; font-size:0.75rem; color:var(--text-dim);">
+          <span>Hours: ${r.totalHours} hrs</span>
+          <span>Punches: ${r.eventCount}</span>
+        </div>
+      </div>
+    `).join('');
+  } catch (e) {
+    container.innerHTML = `<div style="color:var(--bad); text-align:center; padding:16px;">Error: ${esc(e.message)}</div>`;
+  }
+}
+
+async function downloadAttendanceReport(format = 'excel') {
+  try {
+    toast(`Preparing ${format.toUpperCase()} report...`);
+    const selectedEmp = document.getElementById('attendanceStaffFilter')?.value || 'all';
+    let url = `${backendUrl}/api/reports/export?format=${format}`;
+    if (activeStoreId && activeStoreId !== 'all') {
+      url += `&storeId=${activeStoreId}`;
+    }
+    if (activeFilterMode === 'monthly') {
+      url += `&month=${currentMonth}`;
+    } else if (activeFilterMode === 'day') {
+      const day = document.getElementById('singleDayInput')?.value || new Date().toISOString().slice(0, 10);
+      url += `&from=${day}&to=${day}`;
+    } else if (activeFilterMode === 'custom') {
+      const from = document.getElementById('filterFromDate')?.value;
+      const to = document.getElementById('filterToDate')?.value;
+      if (from && to) url += `&from=${from}&to=${to}`;
+      else url += `&month=${currentMonth}`;
+    }
+    if (selectedEmp && selectedEmp !== 'all') {
+      url += `&employeeId=${selectedEmp}`;
+    }
+
+    const resp = await fetch(url, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+    if (!resp.ok) {
+      const err = await resp.json().catch(() => ({}));
+      throw new Error(err.error || `Download failed (${resp.status})`);
+    }
+
+    const blob = await resp.blob();
+    const downloadUrl = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.style.display = 'none';
+    a.href = downloadUrl;
+    const ext = format === 'csv' ? 'csv' : 'xls';
+    a.download = `AIZAN_Attendance_${currentMonth}.${ext}`;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => {
+      document.body.removeChild(a);
+      window.URL.revokeObjectURL(downloadUrl);
+    }, 150);
+    toast(`Downloaded attendance report successfully!`);
+  } catch (err) {
+    console.error('Export error:', err);
+    toast('Export failed: ' + err.message);
+  }
+}
+
+document.getElementById('exportExcelBtn')?.addEventListener('click', () => downloadAttendanceReport('excel'));
+document.getElementById('exportCsvBtn')?.addEventListener('click', () => downloadAttendanceReport('csv'));
+
+// ===========================================================================
+// TAB 3: Staff Management (Simple, No Jargon)
+// ===========================================================================
+let editingStaffId = null;
+
+async function loadStaff() {
+  const container = document.getElementById('staffListContainer');
+  try {
+    const q = document.getElementById('staffSearchInput').value.trim();
+    let url = '/employees?';
+    const params = [];
+    if (activeStoreId && activeStoreId !== 'all') params.push(`storeId=${activeStoreId}`);
+    if (q) params.push(`q=${encodeURIComponent(q)}`);
+    url += params.join('&');
+    const data = await api(url);
+    currentStaff = data.employees || [];
+
+    if (!currentStaff.length) {
+      container.innerHTML = '<div style="text-align:center; padding:24px; color:var(--text-dim);">No staff members found. Tap "+ Add" to create one.</div>';
+      return;
+    }
+
+    container.innerHTML = currentStaff.map(emp => `
+      <div class="staff-card">
+        <div style="display:flex; justify-content:space-between; align-items:flex-start;">
+          <div>
+            <div style="font-size:0.98rem; font-weight:800;">${esc(emp.fullName)}</div>
+            <div style="font-size:0.75rem; color:var(--text-dim); margin-top:2px;">
+              ${esc(emp.designation || 'Staff')} &bull; ID: <span class="mono">${esc(emp.employeeCode)}</span>
+            </div>
+            <div style="font-size:0.75rem; color:var(--text-dim); margin-top:4px;">
+              Shift: <span class="mono" style="color:var(--text);">${esc(emp.shiftInTime || '09:00')} &ndash; ${esc(emp.shiftOutTime || '18:00')}</span>
+            </div>
+          </div>
+          <div>
+            ${emp.enrolled 
+              ? '<span class="badge good">✓ Face Ready</span>' 
+              : '<span class="badge warn">⚠️ No Face</span>'}
+          </div>
+        </div>
+
+        <div class="staff-card-actions">
+          <button class="btn btn-primary" data-enroll-staff="${emp.id}" style="flex:1; padding:8px; font-size:0.78rem;">
+            📸 ${emp.enrolled ? 'Re-take Photo' : 'Register Face'}
+          </button>
+          <button class="btn btn-ghost" data-edit-staff="${emp.id}" style="padding:8px 12px; font-size:0.78rem;">Edit</button>
+          <button class="btn btn-danger" data-delete-staff="${emp.id}" style="padding:8px 10px; font-size:0.78rem;">✕</button>
+        </div>
+      </div>
+    `).join('');
+
+    container.querySelectorAll('[data-enroll-staff]').forEach(b => {
+      b.addEventListener('click', () => openFaceEnrollModal(b.dataset.enrollStaff));
+    });
+    container.querySelectorAll('[data-edit-staff]').forEach(b => {
+      b.addEventListener('click', () => openStaffModal(b.dataset.editStaff));
+    });
+    container.querySelectorAll('[data-delete-staff]').forEach(b => {
+      b.addEventListener('click', () => deleteStaff(b.dataset.deleteStaff));
+    });
+
+  } catch (e) { toast(e.message); }
+}
+
+document.getElementById('staffSearchInput').addEventListener('input', () => loadStaff());
+document.getElementById('addStaffBtn').addEventListener('click', () => openStaffModal());
+
+function openStaffModal(id = null) {
+  editingStaffId = id;
+  const storeSel = document.getElementById('staffStoreSelect');
+  if (id) {
+    const emp = currentStaff.find(e => e.id === id);
+    document.getElementById('staffModalTitle').textContent = 'Edit Staff Member';
+    document.getElementById('staffFullName').value = emp.fullName;
+    document.getElementById('staffRole').value = emp.designation || '';
+    document.getElementById('staffShiftIn').value = emp.shiftInTime || '09:00';
+    document.getElementById('staffShiftOut').value = emp.shiftOutTime || '18:00';
+    if (storeSel) storeSel.value = emp.storeId || '';
+  } else {
+    document.getElementById('staffModalTitle').textContent = 'Add Staff Member';
+    document.getElementById('staffFullName').value = '';
+    document.getElementById('staffRole').value = '';
+    document.getElementById('staffShiftIn').value = '09:00';
+    document.getElementById('staffShiftOut').value = '18:00';
+    if (storeSel) {
+      storeSel.value = (activeStoreId && activeStoreId !== 'all') ? activeStoreId : (currentStores[0]?.id || '');
+    }
+  }
+  openModal('staffModal');
+}
+
+document.getElementById('saveStaffBtn').addEventListener('click', async () => {
+  const storeId = document.getElementById('staffStoreSelect')?.value;
+  const body = {
+    fullName: document.getElementById('staffFullName').value.trim(),
+    designation: document.getElementById('staffRole').value.trim(),
+    shiftInTime: document.getElementById('staffShiftIn').value || '09:00',
+    shiftOutTime: document.getElementById('staffShiftOut').value || '18:00',
+    storeId: storeId || null,
+  };
+  if (!body.fullName) {
+    toast('Staff member name is required.'); return;
+  }
+  try {
+    if (editingStaffId) {
+      await api(`/employees/${editingStaffId}`, { method: 'PUT', body: JSON.stringify(body) });
+      toast('Staff updated.');
+    } else {
+      await api('/employees', { method: 'POST', body: JSON.stringify(body) });
+      toast('Staff added.');
+    }
+    closeModal('staffModal');
+    loadStaff();
+    loadOverview();
+  } catch (e) { toast(e.message); }
+});
+
+async function deleteStaff(id) {
+  const emp = currentStaff.find(e => e.id === id);
+  if (!confirm(`Delete ${emp.fullName}? This cannot be undone.`)) return;
+  try {
+    await api(`/employees/${id}`, { method: 'DELETE' });
+    toast('Staff member removed.');
+    loadStaff();
+  } catch (e) { toast(e.message); }
+}
+
+// ===========================================================================
+// ===========================================================================
+// Face Biometric Registration (dlib / face_recognition ResNet-34 Architecture)
+// ===========================================================================
+let steadyHoldFrames = 0;
+const REQUIRED_HOLD_FRAMES = 6; // ~250-300ms steady hold
+let lastAutoCaptureTime = 0;
+let faceModelsLoaded = false;
+let currentDetection = null;
+
+let adminFaceApiScriptPromise = null;
+async function loadAdminFaceApiScript() {
+  if (typeof window !== 'undefined' && window.faceapi && window.faceapi.nets) {
+    return window.faceapi;
+  }
+  if (typeof faceapi !== 'undefined' && faceapi.nets) {
+    if (typeof window !== 'undefined') window.faceapi = faceapi;
+    return faceapi;
+  }
+  if (adminFaceApiScriptPromise) return adminFaceApiScriptPromise;
+
+  adminFaceApiScriptPromise = (async () => {
+    const candidates = [];
+    if (backendUrl) {
+      candidates.push(`${backendUrl.replace(/\/$/, '')}/vendor/face-api.js`);
+    }
+    candidates.push('../vendor/face-api.js');
+    candidates.push('/vendor/face-api.js');
+    candidates.push('https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/dist/face-api.js');
+    candidates.push('https://unpkg.com/@vladmandic/face-api@1.7.15/dist/face-api.js');
+
+    for (const src of candidates) {
+      try {
+        await new Promise((resolve, reject) => {
+          if (typeof window !== 'undefined' && window.faceapi && window.faceapi.nets) {
+            return resolve();
+          }
+          const s = document.createElement('script');
+          s.src = src;
+          s.async = false;
+          s.onload = () => {
+            const api = (typeof window !== 'undefined' && window.faceapi) ? window.faceapi : (typeof faceapi !== 'undefined' ? faceapi : null);
+            if (api && api.nets) {
+              if (typeof window !== 'undefined') window.faceapi = api;
+              resolve();
+            } else {
+              reject(new Error('faceapi not found after loading ' + src));
+            }
+          };
+          s.onerror = (e) => {
+            s.remove();
+            reject(e);
+          };
+          document.head.appendChild(s);
+        });
+
+        const activeApi = (typeof window !== 'undefined' && window.faceapi) ? window.faceapi : (typeof faceapi !== 'undefined' ? faceapi : null);
+        if (activeApi && activeApi.nets) {
+          if (typeof window !== 'undefined') window.faceapi = activeApi;
+          return activeApi;
+        }
+      } catch (err) {
+        console.warn(`Could not load face-api script from ${src}, trying next...`);
+      }
+    }
+
+    const finalApi = (typeof window !== 'undefined' && window.faceapi) ? window.faceapi : (typeof faceapi !== 'undefined' ? faceapi : null);
+    if (finalApi && finalApi.nets) return finalApi;
+    throw new Error('faceapi library could not be loaded from local files or CDN');
+  })();
+
+  try {
+    return await adminFaceApiScriptPromise;
+  } catch (err) {
+    adminFaceApiScriptPromise = null;
+    throw err;
+  }
+}
+
+async function ensureFaceModels() {
+  if (faceModelsLoaded && typeof window !== 'undefined' && window.faceapi && window.faceapi.nets) {
+    return window.faceapi;
+  }
+
+  const api = await loadAdminFaceApiScript();
+
+  const modelCandidates = [];
+  if (backendUrl) {
+    modelCandidates.push(`${backendUrl.replace(/\/$/, '')}/models`);
+  }
+  modelCandidates.push('../models');
+  modelCandidates.push('/models');
+  modelCandidates.push('https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/model');
+
+  let lastErr = null;
+  for (const modelPath of modelCandidates) {
+    try {
+      await Promise.all([
+        api.nets.tinyFaceDetector.load(modelPath),
+        api.nets.faceLandmark68Net.load(modelPath),
+        api.nets.faceRecognitionNet.load(modelPath),
+      ]);
+      faceModelsLoaded = true;
+      return api;
+    } catch (err) {
+      lastErr = err;
+      console.warn(`Failed loading models from ${modelPath}:`, err);
+    }
+  }
+
+  throw new Error('Failed to load face recognition neural models: ' + (lastErr?.message || 'Network error'));
+}
+
+function checkFaceQualityAndAlignment(box, landmarks, canvasWidth, canvasHeight, ctx) {
+  const guideW = canvasWidth * 0.62;
+  const guideH = canvasHeight * 0.70;
+  const guideCenterX = canvasWidth / 2;
+  const guideCenterY = canvasHeight / 2;
+
+  const faceCenterX = box.x + box.width / 2;
+  const faceCenterY = box.y + box.height / 2;
+
+  // 1. Centering check
+  const diffX = Math.abs(faceCenterX - guideCenterX);
+  const diffY = Math.abs(faceCenterY - guideCenterY);
+  if (diffX > guideW * 0.22 || diffY > guideH * 0.22) {
+    return { ok: false, aligned: false, reason: 'Center face in the box' };
+  }
+
+  // 2. Distance / Size check
+  const sizeRatio = box.width / guideW;
+  if (sizeRatio < 0.40) {
+    return { ok: false, aligned: false, reason: 'Move a little closer' };
+  }
+  if (sizeRatio > 0.88) {
+    return { ok: false, aligned: false, reason: 'Step back slightly' };
+  }
+
+  // 3. Head Tilt & Yaw check using 68 landmarks
+  const leftEyePts = landmarks.getLeftEye(); // points 36-41
+  const rightEyePts = landmarks.getRightEye(); // points 42-47
+  const nosePts = landmarks.getNose(); // points 27-35
+
+  const leftEye = {
+    x: leftEyePts.reduce((s, p) => s + p.x, 0) / leftEyePts.length,
+    y: leftEyePts.reduce((s, p) => s + p.y, 0) / leftEyePts.length,
+  };
+  const rightEye = {
+    x: rightEyePts.reduce((s, p) => s + p.x, 0) / rightEyePts.length,
+    y: rightEyePts.reduce((s, p) => s + p.y, 0) / rightEyePts.length,
+  };
+  const noseTip = nosePts[3] || nosePts[0]; // Point 30 / tip of nose
+
+  const dx = rightEye.x - leftEye.x;
+  const dy = rightEye.y - leftEye.y;
+  const roll = Math.atan2(dy, dx);
+  if (Math.abs(roll) > 0.18) {
+    return { ok: false, aligned: false, reason: 'Keep head level & straight' };
+  }
+
+  const eyeMidX = (leftEye.x + rightEye.x) / 2;
+  const yaw = Math.abs(noseTip.x - eyeMidX) / (Math.abs(dx) || 1);
+  if (yaw > 0.26) {
+    return { ok: false, aligned: false, reason: 'Look directly at camera' };
+  }
+
+  // 4. Lighting check
+  try {
+    const sampleSize = 32;
+    const sx = Math.max(0, Math.floor(faceCenterX - sampleSize / 2));
+    const sy = Math.max(0, Math.floor(faceCenterY - sampleSize / 2));
+    const imgData = ctx.getImageData(sx, sy, sampleSize, sampleSize);
+    const data = imgData.data;
+    let totalLum = 0;
+    for (let i = 0; i < data.length; i += 4) {
+      totalLum += 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+    }
+    const avgLum = totalLum / (data.length / 4);
+    if (avgLum < 25) {
+      return { ok: false, aligned: false, reason: 'Lighting too dark • face light' };
+    }
+    if (avgLum > 248) {
+      return { ok: false, aligned: false, reason: 'Too bright • avoid backlight' };
+    }
+  } catch (e) {}
+
+  // 5. Digital screen reflection / glare check (rejects phones/tablets during registration)
+  try {
+    const sx = Math.max(0, Math.floor(box.x + box.width * 0.25));
+    const sy = Math.max(0, Math.floor(box.y + box.height * 0.15));
+    const sw = Math.min(40, Math.floor(box.width * 0.50));
+    const sh = Math.min(30, Math.floor(box.height * 0.30));
+    const imgData2 = ctx.getImageData(sx, sy, sw, sh);
+    const d = imgData2.data;
+    let clipped = 0;
+    const total = d.length / 4;
+    for (let i = 0; i < d.length; i += 4) {
+      if (d[i] > 248 && d[i + 1] > 248 && d[i + 2] > 248) clipped++;
+    }
+    if (total > 50 && (clipped / total) > 0.18) {
+      return { ok: false, aligned: false, reason: 'Screen reflection detected • Use live face' };
+    }
+  } catch (e) {}
+
+  return { ok: true, aligned: true, reason: 'Aligned! Hold steady to capture...' };
+}
+
+async function openFaceEnrollModal(empId) {
+  activeEnrollStaffId = empId;
+  const emp = currentStaff.find(e => e.id === empId);
+  document.getElementById('faceEnrollStaffName').textContent = emp ? emp.fullName : 'Staff Member';
+  capturedDescriptors = [];
+  capturedThumbnail = null;
+  steadyHoldFrames = 0;
+  currentDetection = null;
+  document.getElementById('faceSampleCount').textContent = '0';
+  document.getElementById('capturedPhotosRow').innerHTML = '<span style="font-size:0.75rem; color:var(--text-dim);">No photos captured yet. Hold face steady to auto-capture.</span>';
+  document.getElementById('captureFaceSampleBtn').disabled = true;
+  document.getElementById('saveFaceEnrollmentBtn').disabled = true;
+  document.getElementById('lenskartProgressFill').style.width = '0%';
+  document.getElementById('lenskartBox').className = 'lenskart-box';
+  const alertEl = document.getElementById('enrollDuplicateAlert');
+  if (alertEl) alertEl.style.display = 'none';
+
+  openModal('faceEnrollModal');
+
+  try {
+    document.getElementById('faceStatusText').textContent = 'Loading deep face AI models&hellip;';
+    await ensureFaceModels();
+
+    document.getElementById('faceStatusText').textContent = 'Starting AI camera&hellip;';
+    const video = document.getElementById('faceEnrollVideo');
+    enrollStream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } },
+      audio: false
+    });
+    video.srcObject = enrollStream;
+    await video.play();
+    isEnrollLoopRunning = true;
+    trackFaceLoop();
+  } catch (e) {
+    document.getElementById('faceStatusText').textContent = 'Camera error: ' + e.message;
+  }
+}
+
+function trackFaceLoop() {
+  const video = document.getElementById('faceEnrollVideo');
+  const canvas = document.getElementById('faceEnrollCanvas');
+  const lensBox = document.getElementById('lenskartBox');
+  const pill = document.getElementById('lenskartGuidancePill');
+  const progressFill = document.getElementById('lenskartProgressFill');
+  const statusDot = document.getElementById('faceStatusDot');
+  const statusText = document.getElementById('faceStatusText');
+  const captureBtn = document.getElementById('captureFaceSampleBtn');
+
+  async function frame() {
+    if (!isEnrollLoopRunning) return;
+    if (video.readyState >= 2 && video.videoWidth > 0 && !isProcessingFrame) {
+      isProcessingFrame = true;
+      try {
+        if (canvas.width !== video.videoWidth || canvas.height !== video.videoHeight) {
+          canvas.width = video.videoWidth || 640;
+          canvas.height = video.videoHeight || 480;
+        }
+
+        const ctx = canvas.getContext('2d');
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        const api = (typeof window !== 'undefined' && window.faceapi) ? window.faceapi : (typeof faceapi !== 'undefined' ? faceapi : null);
+        if (!api || !api.nets) return;
+
+        // Run dlib ResNet-34 face detection + landmark + 128-d descriptor extraction
+        const detection = await api
+          .detectSingleFace(video, new api.TinyFaceDetectorOptions({ inputSize: 224, scoreThreshold: 0.5 }))
+          .withFaceLandmarks()
+          .withFaceDescriptor();
+
+        if (detection) {
+          currentDetection = detection;
+          const box = detection.detection.box;
+          const quality = checkFaceQualityAndAlignment(box, detection.landmarks, canvas.width, canvas.height, ctx);
+
+          if (quality.aligned) {
+            if (lensBox) lensBox.className = 'lenskart-box aligned';
+            if (statusDot) statusDot.style.background = 'var(--accent)';
+            if (pill) pill.textContent = quality.reason;
+            if (statusText) statusText.textContent = quality.reason;
+
+            steadyHoldFrames++;
+            const p = Math.min(100, Math.round((steadyHoldFrames / REQUIRED_HOLD_FRAMES) * 100));
+            if (progressFill) progressFill.style.width = p + '%';
+
+            // Auto-capture when held steady for ~250ms
+            const now = Date.now();
+            if (steadyHoldFrames >= REQUIRED_HOLD_FRAMES && capturedDescriptors.length < 3 && (now - lastAutoCaptureTime > 600)) {
+              lastAutoCaptureTime = now;
+              steadyHoldFrames = 0;
+              if (progressFill) progressFill.style.width = '0%';
+              triggerFaceSampleCapture();
+            }
+          } else {
+            if (lensBox) lensBox.className = 'lenskart-box misaligned';
+            if (statusDot) statusDot.style.background = 'var(--warn)';
+            if (pill) pill.textContent = quality.reason;
+            if (statusText) statusText.textContent = quality.reason;
+
+            steadyHoldFrames = Math.max(0, steadyHoldFrames - 2);
+            const p = Math.min(100, Math.round((steadyHoldFrames / REQUIRED_HOLD_FRAMES) * 100));
+            if (progressFill) progressFill.style.width = p + '%';
+          }
+
+          if (captureBtn) captureBtn.disabled = false;
+        } else {
+          currentDetection = null;
+          steadyHoldFrames = 0;
+          if (lensBox) lensBox.className = 'lenskart-box';
+          if (pill) pill.textContent = 'Position face inside the box';
+          if (statusDot) statusDot.style.background = 'var(--warn)';
+          if (statusText) statusText.textContent = 'Position face inside the frame.';
+          if (progressFill) progressFill.style.width = '0%';
+          if (captureBtn) captureBtn.disabled = true;
+        }
+      } catch (e) {
+      } finally {
+        isProcessingFrame = false;
+      }
+    }
+    if (isEnrollLoopRunning) requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+}
+
+function stopFaceEnrollCamera() {
+  isEnrollLoopRunning = false;
+  if (enrollStream) {
+    enrollStream.getTracks().forEach(t => t.stop());
+    enrollStream = null;
+  }
+}
+document.getElementById('closeFaceEnrollBtn').addEventListener('click', () => {
+  stopFaceEnrollCamera();
+  closeModal('faceEnrollModal');
+});
+
+function triggerFaceSampleCapture() {
+  if (!currentDetection || !currentDetection.descriptor) return;
+  const descArray = Array.from(currentDetection.descriptor);
+  capturedDescriptors.push(descArray);
+
+  const video = document.getElementById('faceEnrollVideo');
+  const box = currentDetection.detection.box;
+  const c = document.createElement('canvas');
+  c.width = 120; c.height = 120;
+  const ctx = c.getContext('2d');
+  const pad = Math.max(box.width, box.height) * 0.15;
+  const sx = Math.max(0, box.x - pad), sy = Math.max(0, box.y - pad);
+  const sw = Math.min(video.videoWidth - sx, box.width + pad * 2);
+  const sh = Math.min(video.videoHeight - sy, box.height + pad * 2);
+  ctx.drawImage(video, sx, sy, sw, sh, 0, 0, 120, 120);
+  const thumbUrl = c.toDataURL('image/jpeg', 0.85);
+  if (!capturedThumbnail) capturedThumbnail = thumbUrl;
+
+  const count = capturedDescriptors.length;
+  document.getElementById('faceSampleCount').textContent = count;
+
+  const row = document.getElementById('capturedPhotosRow');
+  if (count === 1) row.innerHTML = '';
+  const thumbEl = document.createElement('div');
+  thumbEl.className = 'sample-thumb';
+  thumbEl.innerHTML = `<img src="${thumbUrl}"><span style="position:absolute; bottom:0; left:0; right:0; background:rgba(0,0,0,0.8); font-size:0.6rem; text-align:center; font-weight:700;">#${count}</span>`;
+  row.appendChild(thumbEl);
+
+  if (count >= 3) {
+    document.getElementById('saveFaceEnrollmentBtn').disabled = false;
+    document.getElementById('faceStatusText').textContent = `${count} high-precision photos captured! Ready to save.`;
+    const pill = document.getElementById('lenskartGuidancePill');
+    if (pill) pill.textContent = '✓ 3 photos captured! Tap Save Face below.';
+  } else {
+    document.getElementById('faceStatusText').textContent = `Photo #${count} captured. Slightly turn head for next photo.`;
+    const pill = document.getElementById('lenskartGuidancePill');
+    if (pill) pill.textContent = `Photo #${count} captured! Tilt head slightly for #${count + 1}`;
+  }
+}
+
+document.getElementById('captureFaceSampleBtn').addEventListener('click', triggerFaceSampleCapture);
+
+document.getElementById('saveFaceEnrollmentBtn').addEventListener('click', async () => {
+  const alertEl = document.getElementById('enrollDuplicateAlert');
+  if (alertEl) alertEl.style.display = 'none';
+
+  if (!capturedDescriptors.length) {
+    toast('No face photos captured yet.');
+    return;
+  }
+
+  // Synthesize normalized mean centroid descriptor across all captured samples
+  const centroid = new Float32Array(128);
+  for (const desc of capturedDescriptors) {
+    for (let i = 0; i < 128; i++) centroid[i] += desc[i];
+  }
+  let sumSq = 0;
+  for (let i = 0; i < 128; i++) {
+    centroid[i] /= capturedDescriptors.length;
+    sumSq += centroid[i] * centroid[i];
+  }
+  const norm = Math.sqrt(sumSq) || 1;
+  const normalizedCentroid = Array.from(centroid).map(v => v / norm);
+
+  const fullDescriptors = [...capturedDescriptors, normalizedCentroid];
+
+  try {
+    await api(`/employees/${activeEnrollStaffId}/enroll`, {
+      method: 'POST',
+      body: JSON.stringify({
+        descriptors: fullDescriptors,
+        photoThumbnail: capturedThumbnail
+      }),
+    });
+    toast('Face photo and biometric template saved!');
+    stopFaceEnrollCamera();
+    closeModal('faceEnrollModal');
+    loadStaff();
+    loadOverview();
+  } catch (e) {
+    if (alertEl) {
+      alertEl.innerHTML = `
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><polygon points="7.86 2 16.14 2 22 7.86 22 16.14 16.14 22 7.86 22 2 16.14 2 7.86 7.86 2"></polygon><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
+        <div><strong>Registration Failed:</strong> ${esc(e.message)}</div>
+      `;
+      alertEl.style.display = 'flex';
+    }
+    toast(`Registration Failed: ${e.message}`, 4000);
+  }
+});
+
+// ===========================================================================
+// TAB 4: Alerts (Shift Buffer Violations)
+// ===========================================================================
+async function fetchNotifications() {
+  try {
+    const data = await api('/notifications');
+    const count = data.unreadCount || 0;
+    const badge1 = document.getElementById('headerNotifBadge');
+    const badge2 = document.getElementById('bottomAlertBadge');
+    if (count > 0) {
+      badge1.textContent = count; badge1.style.display = 'block';
+      badge2.textContent = count; badge2.style.display = 'block';
+    } else {
+      badge1.style.display = 'none';
+      badge2.style.display = 'none';
+    }
+  } catch (e) {}
+}
+
+function formatTime12h(timeStr) {
+  if (!timeStr) return '—';
+  if (timeStr.includes('T')) {
+    const d = new Date(timeStr.endsWith('Z') ? timeStr : timeStr + 'Z');
+    return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  }
+  const parts = String(timeStr).split(':').map(Number);
+  const h = parts[0] || 0;
+  const m = parts[1] || 0;
+  const period = (h >= 12) ? 'PM' : 'AM';
+  const h12 = (h % 12) || 12;
+  return `${h12}:${String(m).padStart(2, '0')} ${period}`;
+}
+
+function formatAlertDate(isoStr) {
+  if (!isoStr) return '—';
+  const d = new Date(isoStr.endsWith('Z') ? isoStr : isoStr + 'Z');
+  const now = new Date();
+  const isToday = d.toDateString() === now.toDateString();
+  const time = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  if (isToday) return `Today at ${time}`;
+  return `${d.toLocaleDateString([], { month: 'short', day: 'numeric' })} at ${time}`;
+}
+
+function formatDiff(type, diffMinutes) {
+  const mins = Math.abs(diffMinutes || 0);
+  const h = Math.floor(mins / 60);
+  const m = mins % 60;
+  let str = '';
+  if (h > 0) str += `${h}h `;
+  str += `${m}m`;
+  if (type === 'late_check_in') return `+${str} late`;
+  if (type === 'early_check_out') return `-${str} early`;
+  if (type === 'late_check_out') return `+${str} overtime`;
+  return str;
+}
+
+async function loadAlerts() {
+  const container = document.getElementById('alertsListContainer');
+  try {
+    const data = await api('/notifications');
+    const notifs = data.notifications || [];
+    fetchNotifications();
+
+    if (!notifs.length) {
+      container.innerHTML = `
+        <div style="text-align:center; padding:40px 16px; color:var(--text-dim);">
+          <div style="width:48px; height:48px; border-radius:50%; background:rgba(118,205,6,0.12); border:1px solid rgba(118,205,6,0.3); color:var(--accent); display:flex; align-items:center; justify-content:center; margin:0 auto 12px; font-size:1.4rem;">
+            ✓
+          </div>
+          <div style="font-weight:700; color:#fff; font-size:1rem; margin-bottom:4px;">All Shifts On Track</div>
+          <div style="font-size:0.8rem; color:var(--text-dim);">No late arrivals or early departures reported.</div>
+        </div>
+      `;
+      return;
+    }
+
+    container.innerHTML = notifs.map(n => {
+      const isLate = n.type === 'late_check_in';
+      const isEarly = n.type === 'early_check_out';
+      const isOvertime = n.type === 'late_check_out';
+      const initials = (n.employeeName || 'Staff').split(' ').map(p => p[0]).join('').slice(0, 2).toUpperCase();
+
+      const scheduledFormatted = formatTime12h(n.shiftTime || '09:00');
+      const actualFormatted = formatTime12h(n.eventTimestamp || n.createdAt);
+      const diffFormatted = formatDiff(n.type, n.diffMinutes);
+
+      let badgeLabel = 'Late Arrival';
+      let badgeClass = 'late';
+      if (isEarly) { badgeLabel = 'Early Departure'; badgeClass = 'early'; }
+      else if (isOvertime) { badgeLabel = 'Late Checkout'; badgeClass = 'late'; }
+
+      return `
+        <div class="alert-card ${n.read ? 'read' : 'unread'}">
+          <!-- Top Row: Staff Details & Status Badge -->
+          <div class="alert-card-top">
+            <div style="display:flex; align-items:center; gap:10px;">
+              <div class="alert-avatar">${initials}</div>
+              <div>
+                <div class="alert-staff-name">${esc(n.employeeName)}</div>
+                <div class="alert-staff-id">Staff ID: <span class="mono" style="color:var(--text); font-weight:700;">${esc(n.employeeCode)}</span></div>
+              </div>
+            </div>
+            <div class="alert-type-pill ${badgeClass}">
+              ${isLate 
+                ? '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>'
+                : '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"></path><polyline points="10 17 15 12 10 7"></polyline><line x1="15" y1="12" x2="3" y2="12"></line></svg>'
+              }
+              <span>${badgeLabel}</span>
+            </div>
+          </div>
+
+          <!-- Structured 3-Box Metrics Grid -->
+          <div class="alert-grid-3">
+            <div class="alert-stat-tile">
+              <div class="alert-stat-label">SCHEDULED</div>
+              <div class="alert-stat-value">${scheduledFormatted}</div>
+            </div>
+            <div class="alert-stat-tile">
+              <div class="alert-stat-label">ACTUAL PUNCH</div>
+              <div class="alert-stat-value text-amber">${actualFormatted}</div>
+            </div>
+            <div class="alert-stat-tile">
+              <div class="alert-stat-label">TIME DELAY</div>
+              <div class="alert-stat-value text-amber">${diffFormatted}</div>
+            </div>
+          </div>
+
+          <!-- Staff Reason Note Card -->
+          ${n.reason ? `
+            <div class="alert-reason-panel">
+              <div class="alert-reason-heading">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
+                <span>NOTE SUBMITTED BY STAFF</span>
+              </div>
+              <div class="alert-reason-text">&ldquo;${esc(n.reason)}&rdquo;</div>
+            </div>
+          ` : `
+            <div class="alert-no-reason">No reason note was provided during scan</div>
+          `}
+
+          <!-- Footer Bar: Time Logged & Action Button -->
+          <div class="alert-card-footer">
+            <div class="alert-timestamp">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+              <span>Logged: ${formatAlertDate(n.eventTimestamp || n.createdAt)}</span>
+            </div>
+            <div>
+              ${!n.read ? `
+                <button class="btn btn-primary" data-mark-read="${n.id}" style="padding:6px 14px; font-size:0.75rem; border-radius:10px;">
+                  ✓ Mark Acknowledged
+                </button>
+              ` : `
+                <span style="font-size:0.75rem; color:var(--text-dim); display:inline-flex; align-items:center; gap:4px; font-weight:600;">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                  <span>Acknowledged</span>
+                </span>
+              `}
+            </div>
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    container.querySelectorAll('[data-mark-read]').forEach(b => {
+      b.addEventListener('click', async () => {
+        try {
+          await api(`/notifications/${b.dataset.markRead}/read`, { method: 'PUT' });
+          loadAlerts();
+        } catch (e) { toast(e.message); }
+      });
+    });
+  } catch (e) { toast(e.message); }
+}
+
+document.getElementById('clearAllAlertsBtn').addEventListener('click', async () => {
+  try {
+    await api('/notifications/read-all', { method: 'PUT' });
+    toast('All alerts marked read.');
+    loadAlerts();
+  } catch (e) { toast(e.message); }
+});
+
+// ===========================================================================
+// Manual Punch Modal
+// ===========================================================================
+// ===========================================================================
+// Manual Punch Modal
+// ===========================================================================
+async function openManualPunchModal(preselectEmpId = null, preselectDate = null, preselectType = null) {
+  const staffSel = document.getElementById('manualStaffSelect');
+  try {
+    const url = `/employees${activeStoreId && activeStoreId !== 'all' ? `?storeId=${activeStoreId}` : ''}`;
+    const data = await api(url);
+    currentStaff = data.employees || [];
+  } catch {}
+
+  staffSel.innerHTML = currentStaff.map(e => `<option value="${e.id}" ${e.id === preselectEmpId ? 'selected' : ''}>${esc(e.fullName)} (${esc(e.employeeCode)})</option>`).join('');
+  if (preselectEmpId) staffSel.value = preselectEmpId;
+
+  if (preselectType) {
+    document.getElementById('manualPunchType').value = preselectType;
+  }
+
+  if (preselectDate) {
+    const defaultTime = preselectType === 'check_out' ? '18:00' : '09:00';
+    document.getElementById('manualPunchTime').value = `${preselectDate}T${defaultTime}`;
+  } else {
+    const now = new Date();
+    const localIso = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+    document.getElementById('manualPunchTime').value = localIso;
+  }
+  document.getElementById('manualPunchReason').value = '';
+  openModal('manualPunchModal');
+}
+
+document.getElementById('submitManualPunchBtn').addEventListener('click', async () => {
+  const empId = document.getElementById('manualStaffSelect').value;
+  const eventType = document.getElementById('manualPunchType').value;
+  const rawTime = document.getElementById('manualPunchTime').value;
+  const reason = document.getElementById('manualPunchReason').value.trim() || 'Manual punch by owner';
+
+  if (!empId || !rawTime) {
+    toast('Please select a staff member and date/time.');
+    return;
+  }
+
+  const body = {
+    employeeId: empId,
+    eventType: eventType,
+    eventTimestamp: new Date(rawTime).toISOString(),
+    reason: reason,
+    storeId: (activeStoreId && activeStoreId !== 'all') ? activeStoreId : null,
+  };
+
+  try {
+    const kiosks = (await api(`/kiosks${activeStoreId && activeStoreId !== 'all' ? `?storeId=${activeStoreId}` : ''}`)).kiosks || [];
+    body.kioskId = kiosks[0] ? kiosks[0].id : null;
+    await api('/attendance/manual', { method: 'POST', body: JSON.stringify(body) });
+    toast('Manual attendance punch recorded.');
+    closeModal('manualPunchModal');
+    loadOverview();
+    if (document.querySelector('.nav-tab.active')?.dataset.tab === 'attendance') {
+      loadAttendanceTab();
+    }
+  } catch (e) { toast(e.message); }
+});
+
+document.getElementById('attendanceManualPunchBtn')?.addEventListener('click', () => openManualPunchModal());
+
+// ===========================================================================
+// Add Shop / Store Modal
+// ===========================================================================
+function openAddShopModal() {
+  document.getElementById('shopNameInput').value = '';
+  document.getElementById('shopAddressInput').value = '';
+  document.getElementById('shopTimezoneInput').value = 'Asia/Kolkata';
+  openModal('shopModal');
+}
+
+document.getElementById('openAddShopBtn')?.addEventListener('click', openAddShopModal);
+document.getElementById('overviewAddShopBtn')?.addEventListener('click', openAddShopModal);
+
+document.getElementById('saveShopBtn')?.addEventListener('click', async () => {
+  const name = document.getElementById('shopNameInput').value.trim();
+  const address = document.getElementById('shopAddressInput').value.trim();
+  const timezone = document.getElementById('shopTimezoneInput').value.trim() || 'Asia/Kolkata';
+
+  if (!name) {
+    toast('Please enter a shop name.');
+    return;
+  }
+
+  try {
+    const res = await api('/stores', {
+      method: 'POST',
+      body: JSON.stringify({ name, address, timezone }),
+    });
+    toast(`Shop "${res.store.name}" added successfully!`);
+    closeModal('shopModal');
+    await loadStores();
+    // Switch to new shop view
+    if (res.store && res.store.id) {
+      activeStoreId = res.store.id;
+      localStorage.setItem('attendance_active_store', activeStoreId);
+      const sel = document.getElementById('activeShopSelector');
+      if (sel) sel.value = activeStoreId;
+    }
+    loadOverview();
+  } catch (e) { toast(e.message); }
+});
+
+// ===========================================================================
+// Add Kiosk Modal
+// ===========================================================================
+function openAddKioskModal() {
+  document.getElementById('kioskNameInput').value = '';
+  const rnd = Math.floor(100 + Math.random() * 900);
+  document.getElementById('kioskCodeInput').value = `kiosk-${rnd}`;
+  document.getElementById('kioskCustomPassInput').value = '';
+  const kioskSel = document.getElementById('kioskStoreSelect');
+  if (kioskSel) {
+    if (activeStoreId && activeStoreId !== 'all') {
+      kioskSel.value = activeStoreId;
+    } else if (currentStores.length) {
+      kioskSel.value = currentStores[0].id;
+    }
+  }
+  openModal('kioskModal');
+}
+
+document.getElementById('overviewAddKioskBtn')?.addEventListener('click', openAddKioskModal);
+
+document.getElementById('saveKioskBtn')?.addEventListener('click', async () => {
+  const name = document.getElementById('kioskNameInput').value.trim();
+  const kioskCode = document.getElementById('kioskCodeInput').value.trim();
+  const storeId = document.getElementById('kioskStoreSelect').value || null;
+  const customPasskey = document.getElementById('kioskCustomPassInput').value.trim();
+
+  if (!name || !kioskCode) {
+    toast('Please enter both kiosk name and terminal ID.');
+    return;
+  }
+
+  try {
+    const res = await api('/kiosks', {
+      method: 'POST',
+      body: JSON.stringify({ name, kioskCode, storeId, customPasskey }),
+    });
+    toast(`Kiosk registered! Passkey: ${res.passkey}`);
+    closeModal('kioskModal');
+
+    // Auto-expand passkeys card so owner sees credentials immediately
+    const card = document.getElementById('kioskConnectionCard');
+    const badge = document.getElementById('kioskToggleStateText');
+    if (card) {
+      card.style.display = 'block';
+      if (badge) badge.innerHTML = '<span>Hide Passkeys</span> ▴';
+    }
+    loadKioskCredentialsCard();
+    loadOverview();
+  } catch (e) { toast(e.message); }
+});
+
+// ===========================================================================
+// Edit Attendance Punch Modal
+// ===========================================================================
+function openEditPunchModal(punch) {
+  if (!punch) return;
+  document.getElementById('editPunchId').value = punch.id;
+  document.getElementById('editPunchStaffName').textContent = `${punch.employeeName || 'Staff'} (${punch.employeeCode || ''})`;
+  document.getElementById('editPunchType').value = punch.eventType || 'check_in';
+  document.getElementById('editPunchStatus').value = punch.shiftStatus || 'on_time';
+
+  if (punch.eventTimestamp) {
+    const dt = new Date(punch.eventTimestamp);
+    const localIso = new Date(dt.getTime() - dt.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+    document.getElementById('editPunchTime').value = localIso;
+  } else {
+    const now = new Date();
+    const localIso = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+    document.getElementById('editPunchTime').value = localIso;
+  }
+
+  document.getElementById('editPunchReason').value = punch.reason || '';
+
+  const isLocked = punch.recognitionStatus && punch.recognitionStatus !== 'manual_override';
+  const noticeEl = document.getElementById('editPunchLockedNotice');
+  if (noticeEl) noticeEl.style.display = isLocked ? 'block' : 'none';
+
+  document.getElementById('editPunchType').disabled = isLocked;
+  document.getElementById('editPunchStatus').disabled = isLocked;
+  document.getElementById('editPunchTime').disabled = isLocked;
+  document.getElementById('editPunchReason').disabled = isLocked;
+
+  const saveBtn = document.getElementById('saveEditPunchBtn');
+  const delBtn = document.getElementById('deletePunchBtn');
+  if (saveBtn) {
+    saveBtn.disabled = isLocked;
+    saveBtn.style.opacity = isLocked ? '0.35' : '1';
+    saveBtn.style.cursor = isLocked ? 'not-allowed' : 'pointer';
+  }
+  if (delBtn) {
+    delBtn.disabled = isLocked;
+    delBtn.style.opacity = isLocked ? '0.35' : '1';
+    delBtn.style.cursor = isLocked ? 'not-allowed' : 'pointer';
+  }
+
+  openModal('editPunchModal');
+}
+
+document.getElementById('saveEditPunchBtn')?.addEventListener('click', async () => {
+  const id = document.getElementById('editPunchId').value;
+  const eventType = document.getElementById('editPunchType').value;
+  const shiftStatus = document.getElementById('editPunchStatus').value;
+  const rawTime = document.getElementById('editPunchTime').value;
+  const reason = document.getElementById('editPunchReason').value.trim();
+
+  if (!id || !rawTime) {
+    toast('Missing punch details.');
+    return;
+  }
+
+  try {
+    await api(`/attendance/events/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify({
+        eventType,
+        shiftStatus,
+        eventTimestamp: new Date(rawTime).toISOString(),
+        reason: reason || null,
+      }),
+    });
+    toast('Attendance punch updated.');
+    closeModal('editPunchModal');
+    loadOverview();
+    if (document.querySelector('.nav-tab.active')?.dataset.tab === 'attendance') {
+      loadAttendanceTab();
+    }
+  } catch (e) { toast(e.message); }
+});
+
+document.getElementById('deletePunchBtn')?.addEventListener('click', async () => {
+  const id = document.getElementById('editPunchId').value;
+  if (!id) return;
+  if (!confirm('Are you sure you want to permanently delete this attendance punch?')) return;
+
+  try {
+    await api(`/attendance/events/${id}`, { method: 'DELETE' });
+    toast('Attendance punch deleted.');
+    closeModal('editPunchModal');
+    loadOverview();
+    if (document.querySelector('.nav-tab.active')?.dataset.tab === 'attendance') {
+      loadAttendanceTab();
+    }
+  } catch (e) { toast(e.message); }
+});
+
+// ===========================================================================
+// Initialization
+// ===========================================================================
+if (loadSession()) {
+  enterApp();
+}
+</script>
+</body>
+</html>
